@@ -1,4 +1,4 @@
-// UI Controller for Santa's 3-Minute Run to AARBEE Structures
+// UI Controller for Santa's Christmas Run • AARBEE Structures
 (function (global) {
   const UI = {
     init(game) {
@@ -10,51 +10,377 @@
         quiz: document.getElementById('screen-quiz'),
         end: document.getElementById('screen-end')
       };
+      this.modals = {
+        howto: document.getElementById('modal-howto'),
+        settings: document.getElementById('modal-settings')
+      };
+      this._activeModal = null;
+      this._pausedByModal = false;
+      this._snowRaf = null;
+      this._snowFlakes = [];
+
+      this._initLightsStrip();
+      this._applyReducedMotionClass();
 
       const nameInput = document.getElementById('player-name-input');
       const savedName = localStorage.getItem('aarbbee_player_name') || '';
-      nameInput.value = savedName;
-      game.playerName = savedName || 'Hero';
+      if (nameInput) {
+        nameInput.value = savedName;
+        game.playerName = savedName || 'Hero';
+      }
 
-      document.getElementById('btn-start').addEventListener('click', () => {
-        const val = (nameInput.value || '').trim() || 'Hero';
+      // Autoplay-compliant unlock: start Home Screen Christmas music on first valid user interaction
+      const onFirstGesture = () => {
+        if (game.state === 'title') {
+          game.audio.unlockAndStartHomeMusic();
+        } else {
+          game.audio.init();
+        }
+        window.removeEventListener('pointerdown', onFirstGesture);
+        window.removeEventListener('keydown', onFirstGesture);
+      };
+      window.addEventListener('pointerdown', onFirstGesture, { passive: true });
+      window.addEventListener('keydown', onFirstGesture);
+
+      // Home & Gameplay Start
+      document.getElementById('btn-start')?.addEventListener('click', () => {
+        game.audio.init();
+        game.audio.playInteract();
+        const val = (nameInput?.value || '').trim() || 'Hero';
         game.playerName = val;
         localStorage.setItem('aarbbee_player_name', val);
         game.start();
       });
+
+      const diffHints = {
+        easy: '4 Hearts • Relaxed Speed • 14s Quiz Timer',
+        normal: '3 Hearts • Classic Speed • 10s Quiz Timer',
+        hardcore: '3 Hearts • Fast Pace • 1.5× Score',
+        legend: '3 Hearts + Star Shield • Hyper Speed • 2.5× Score'
+      };
+      const perkHintEl = document.getElementById('diff-perk-hint');
       document.querySelectorAll('.diff-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
+          game.audio.init();
+          game.audio.playInteract();
           document.querySelectorAll('.diff-btn').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
-          game.setDifficulty(btn.dataset.diff);
+          const d = btn.dataset.diff;
+          game.setDifficulty(d);
+          if (perkHintEl && diffHints[d]) perkHintEl.textContent = diffHints[d];
         });
       });
-      document.getElementById('btn-resume').addEventListener('click', () => game.resume());
-      document.getElementById('btn-restart-pause').addEventListener('click', () => game.start());
-      document.getElementById('btn-retry').addEventListener('click', () => game.start());
-      document.getElementById('btn-pause').addEventListener('click', () => game.pause());
-      document.getElementById('btn-mute').addEventListener('click', () => {
+
+      // Pause & End Screen actions
+      document.getElementById('btn-resume')?.addEventListener('click', () => {
+        game.audio.playInteract();
+        game.resume();
+      });
+      document.getElementById('btn-restart-pause')?.addEventListener('click', () => {
+        game.audio.playInteract();
+        game.start();
+      });
+      document.getElementById('btn-pause-home')?.addEventListener('click', () => {
+        game.audio.playInteract();
+        game.returnToHome();
+      });
+      document.getElementById('btn-retry')?.addEventListener('click', () => {
+        game.audio.playInteract();
+        game.start();
+      });
+      document.getElementById('btn-end-home')?.addEventListener('click', () => {
+        game.audio.playInteract();
+        game.returnToHome();
+      });
+
+      // HUD buttons
+      document.getElementById('btn-pause')?.addEventListener('click', () => {
+        game.audio.playInteract();
+        game.pause();
+      });
+      const toggleMuteAll = () => {
+        game.audio.init();
         const muted = game.audio.toggleMute();
         this.updateMute(muted);
-      });
-      document.getElementById('btn-cam').addEventListener('click', () => {
+        if (!muted) game.audio.playInteract();
+      };
+      document.getElementById('btn-mute')?.addEventListener('click', toggleMuteAll);
+      document.getElementById('btn-home-mute')?.addEventListener('click', toggleMuteAll);
+
+      document.getElementById('btn-cam')?.addEventListener('click', () => {
+        game.audio.playInteract();
         game.cameraMode = (game.cameraMode + 1) % 2;
       });
-      document.getElementById('btn-gfx').addEventListener('click', () => {
+      document.getElementById('btn-gfx')?.addEventListener('click', () => {
+        game.audio.playInteract();
         if (game.composer) {
           game.composer.enabled = !game.composer.enabled;
           this.showFloatingText(game.composer.enabled ? 'POST-FX: ULTRA' : 'POST-FX: OFF', '#38bdf8');
         }
       });
-      document.getElementById('btn-nitro').addEventListener('click', () => game.triggerDash());
+      document.getElementById('btn-nitro')?.addEventListener('click', () => game.triggerDash());
+      document.getElementById('btn-shoot')?.addEventListener('click', () => game.fireSnowball());
+      document.getElementById('btn-touch-left')?.addEventListener('click', () => game.moveLane(-1));
+      document.getElementById('btn-touch-right')?.addEventListener('click', () => game.moveLane(1));
+      document.getElementById('btn-touch-jump')?.addEventListener('click', () => game.jump());
+      document.getElementById('btn-touch-slide')?.addEventListener('click', () => game.slide());
 
-      document.getElementById('title-highscore').textContent = game.highScore.toLocaleString();
+      // Instructions & Settings Modals
+      ['btn-home-howto', 'btn-pause-howto'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('click', () => {
+          game.audio.init();
+          game.audio.playInteract();
+          this.openModal('howto');
+        });
+      });
+      ['btn-home-settings', 'btn-hud-settings', 'btn-pause-settings'].forEach((id) => {
+        document.getElementById(id)?.addEventListener('click', () => {
+          game.audio.init();
+          game.audio.playInteract();
+          this.openModal('settings');
+        });
+      });
+
+      document.getElementById('btn-howto-close')?.addEventListener('click', () => {
+        game.audio.playInteract();
+        this.closeTopModal();
+      });
+      document.getElementById('btn-settings-close')?.addEventListener('click', () => {
+        game.audio.playInteract();
+        this.closeTopModal();
+      });
+
+      Object.keys(this.modals).forEach((key) => {
+        this.modals[key]?.addEventListener('click', (e) => {
+          if (e.target === this.modals[key]) {
+            this.closeTopModal();
+          }
+        });
+      });
+
+      this._bindSettingsControls();
+
+      const hsEl = document.getElementById('title-highscore');
+      if (hsEl) hsEl.textContent = game.highScore.toLocaleString();
+      this.updateMute(game.audio.muted);
+      this.startTitleSnow();
+
+      // Secret Easter-egg trigger for hidden leaderboard: tap title logo 5 times within 3s or press Ctrl+Shift+L
+      let eggCount = 0;
+      let eggTimer = null;
+      document.getElementById('brand-easter-egg')?.addEventListener('click', () => {
+        eggCount += 1;
+        clearTimeout(eggTimer);
+        eggTimer = setTimeout(() => { eggCount = 0; }, 3000);
+        if (eggCount >= 5) {
+          eggCount = 0;
+          clearTimeout(eggTimer);
+          window.location.href = './leaderboard.html';
+        }
+      });
+      window.addEventListener('keydown', (e) => {
+        const activeTag = document.activeElement && document.activeElement.tagName;
+        const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+        if (!isTyping && game.state !== 'playing' && game.state !== 'boss' && e.ctrlKey && e.shiftKey && e.key && e.key.toLowerCase() === 'l') {
+          e.preventDefault();
+          window.location.href = './leaderboard.html';
+        }
+      });
+    },
+
+    _initLightsStrip() {
+      const strip = document.getElementById('xmas-lights-strip');
+      if (!strip || strip.childElementCount > 0) return;
+      const colors = ['red', 'green', 'gold', 'cyan'];
+      for (let i = 0; i < 24; i++) {
+        const bulb = document.createElement('span');
+        bulb.className = `xmas-bulb ${colors[i % colors.length]}`;
+        strip.appendChild(bulb);
+      }
+    },
+
+    _applyReducedMotionClass() {
+      document.body.classList.toggle('reduced-motion', Boolean(this.game?.audio?.reducedMotion));
+    },
+
+    _bindSettingsControls() {
+      const elMuted = document.getElementById('set-muted');
+      const elMusicEn = document.getElementById('set-music-enabled');
+      const elSfxEn = document.getElementById('set-sfx-enabled');
+      const elMaster = document.getElementById('set-master-vol');
+      const elMusicVol = document.getElementById('set-music-vol');
+      const elSfxVol = document.getElementById('set-sfx-vol');
+      const elMasterVal = document.getElementById('set-master-val');
+      const elMusicVal = document.getElementById('set-music-val');
+      const elSfxVal = document.getElementById('set-sfx-val');
+      const elPostFx = document.getElementById('set-postfx');
+      const elReduced = document.getElementById('set-reduced-motion');
+
+      const applyFromForm = () => {
+        const master = Number(elMaster?.value || 75) / 100;
+        const music = Number(elMusicVol?.value || 70) / 100;
+        const sfx = Number(elSfxVol?.value || 85) / 100;
+        if (elMasterVal) elMasterVal.textContent = `${Math.round(master * 100)}%`;
+        if (elMusicVal) elMusicVal.textContent = `${Math.round(music * 100)}%`;
+        if (elSfxVal) elSfxVal.textContent = `${Math.round(sfx * 100)}%`;
+
+        this.game.audio.applySettings({
+          muted: Boolean(elMuted?.checked),
+          musicEnabled: Boolean(elMusicEn?.checked),
+          sfxEnabled: Boolean(elSfxEn?.checked),
+          masterVolume: master,
+          musicVolume: music,
+          sfxVolume: sfx,
+          reducedMotion: Boolean(elReduced?.checked)
+        });
+        if (this.game.composer && elPostFx) {
+          this.game.composer.enabled = Boolean(elPostFx.checked);
+        }
+        this.updateMute(this.game.audio.muted);
+        this._applyReducedMotionClass();
+        if (this.game.state === 'title') {
+          if (this.game.audio.reducedMotion) this.stopTitleSnow();
+          else this.startTitleSnow();
+        }
+      };
+
+      [elMuted, elMusicEn, elSfxEn, elMaster, elMusicVol, elSfxVol, elPostFx, elReduced].forEach((el) => {
+        el?.addEventListener('input', applyFromForm);
+        el?.addEventListener('change', applyFromForm);
+      });
+    },
+
+    _syncSettingsForm() {
+      const s = this.game.audio.getSettings();
+      const elMuted = document.getElementById('set-muted');
+      const elMusicEn = document.getElementById('set-music-enabled');
+      const elSfxEn = document.getElementById('set-sfx-enabled');
+      const elMaster = document.getElementById('set-master-vol');
+      const elMusicVol = document.getElementById('set-music-vol');
+      const elSfxVol = document.getElementById('set-sfx-vol');
+      const elMasterVal = document.getElementById('set-master-val');
+      const elMusicVal = document.getElementById('set-music-val');
+      const elSfxVal = document.getElementById('set-sfx-val');
+      const elPostFx = document.getElementById('set-postfx');
+      const elReduced = document.getElementById('set-reduced-motion');
+
+      if (elMuted) elMuted.checked = s.muted;
+      if (elMusicEn) elMusicEn.checked = s.musicEnabled;
+      if (elSfxEn) elSfxEn.checked = s.sfxEnabled;
+      if (elMaster) elMaster.value = Math.round(s.masterVolume * 100);
+      if (elMusicVol) elMusicVol.value = Math.round(s.musicVolume * 100);
+      if (elSfxVol) elSfxVol.value = Math.round(s.sfxVolume * 100);
+      if (elMasterVal) elMasterVal.textContent = `${Math.round(s.masterVolume * 100)}%`;
+      if (elMusicVal) elMusicVal.textContent = `${Math.round(s.musicVolume * 100)}%`;
+      if (elSfxVal) elSfxVal.textContent = `${Math.round(s.sfxVolume * 100)}%`;
+      if (elPostFx) elPostFx.checked = this.game.composer ? this.game.composer.enabled : true;
+      if (elReduced) elReduced.checked = Boolean(s.reducedMotion);
+    },
+
+    hasOpenModal() {
+      return Boolean(this._activeModal);
+    },
+
+    openModal(name) {
+      const modal = this.modals[name];
+      if (!modal) return;
+      if (name === 'settings') this._syncSettingsForm();
+      if (this.game.state === 'playing' || this.game.state === 'boss') {
+        this._pausedByModal = true;
+        this.game.pausedFromState = this.game.state;
+        this.game.state = 'paused';
+        this.game.audio.setPaused(true);
+      }
+      this._activeModal = name;
+      Object.keys(this.modals).forEach((k) => {
+        this.modals[k]?.classList.toggle('active', k === name);
+      });
+    },
+
+    closeTopModal() {
+      if (!this._activeModal) return;
+      const modal = this.modals[this._activeModal];
+      modal?.classList.remove('active');
+      this._activeModal = null;
+      if (this._pausedByModal && this.game.state === 'paused') {
+        this._pausedByModal = false;
+        this.game.resume();
+      }
+    },
+
+    startTitleSnow() {
+      if (this.game?.audio?.reducedMotion || this._snowRaf) return;
+      const canvas = document.getElementById('title-snow-canvas');
+      if (!canvas) return;
+      const resize = () => {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      };
+      resize();
+      if (!this._snowBound) {
+        this._snowBound = true;
+        window.addEventListener('resize', resize);
+      }
+      if (!this._snowFlakes.length) {
+        this._snowFlakes = Array.from({ length: 70 }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: 1.4 + Math.random() * 2.4,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: 0.6 + Math.random() * 1.1,
+          a: 0.35 + Math.random() * 0.55
+        }));
+      }
+      const ctx = canvas.getContext('2d');
+      const step = () => {
+        if (!this.screens.title?.classList.contains('active') || this.game?.audio?.reducedMotion) {
+          this._snowRaf = null;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          return;
+        }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const f of this._snowFlakes) {
+          f.x += f.vx;
+          f.y += f.vy;
+          if (f.y > canvas.height + 6) {
+            f.y = -6;
+            f.x = Math.random() * canvas.width;
+          }
+          if (f.x < -6) f.x = canvas.width + 6;
+          if (f.x > canvas.width + 6) f.x = -6;
+          ctx.fillStyle = `rgba(224, 242, 254, ${f.a})`;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        this._snowRaf = requestAnimationFrame(step);
+      };
+      this._snowRaf = requestAnimationFrame(step);
+    },
+
+    stopTitleSnow() {
+      if (this._snowRaf) {
+        cancelAnimationFrame(this._snowRaf);
+        this._snowRaf = null;
+      }
+      const canvas = document.getElementById('title-snow-canvas');
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        ctx?.clearRect(0, 0, canvas.width, canvas.height);
+      }
     },
 
     showScreen(name) {
       Object.keys(this.screens).forEach((k) => {
-        this.screens[k].classList.toggle('active', k === name);
+        this.screens[k]?.classList.toggle('active', k === name);
       });
+      if (name === 'title') {
+        const hsEl = document.getElementById('title-highscore');
+        if (hsEl && this.game) hsEl.textContent = this.game.highScore.toLocaleString();
+        this.startTitleSnow();
+      } else {
+        this.stopTitleSnow();
+      }
     },
 
     setCutscene(active, caption = '') {
@@ -66,19 +392,56 @@
 
     updateMute(muted) {
       const btn = document.getElementById('btn-mute');
-      btn.style.opacity = muted ? '0.45' : '1';
+      if (btn) btn.style.opacity = muted ? '0.45' : '1';
+      const homeIcon = document.getElementById('home-mute-icon');
+      const homeLabel = document.getElementById('home-mute-label');
+      if (homeIcon) homeIcon.textContent = muted ? '🔇' : '🔊';
+      if (homeLabel) homeLabel.textContent = muted ? 'Muted' : 'Sound On';
     },
 
-    showActBanner(text) {
+    showActBanner(title, sub = '') {
       const el = document.getElementById('act-banner');
-      el.textContent = text;
+      const subEl = document.getElementById('act-banner-sub');
+      const titleEl = document.getElementById('act-banner-title');
+      if (!el) return;
+      if (subEl) {
+        subEl.textContent = sub;
+        subEl.style.display = sub ? 'block' : 'none';
+      }
+      if (titleEl) titleEl.textContent = title;
       el.classList.remove('show');
       void el.offsetWidth;
       el.classList.add('show');
     },
 
+    updateBossHUD(boss) {
+      const bar = document.getElementById('boss-hud-bar');
+      if (!bar) return;
+      if (!boss || boss.defeated) {
+        bar.classList.remove('active');
+        return;
+      }
+      bar.classList.add('active');
+      const nameEl = document.getElementById('boss-hud-name');
+      const fillEl = document.getElementById('boss-hp-fill');
+      const warnEl = document.getElementById('boss-warning-tag');
+      if (nameEl) nameEl.textContent = `🤖 THE STEEL GUARDIAN • PHASE ${boss.phase}/3`;
+      if (fillEl) {
+        const pct = Math.max(0, Math.min(100, (boss.hp / boss.maxHp) * 100));
+        fillEl.style.width = `${pct}%`;
+      }
+      if (warnEl) {
+        warnEl.textContent = boss.warningText || '';
+        warnEl.classList.toggle('show', Boolean(boss.warningText));
+      }
+    },
+
     showFloatingText(text, color = '#facc15') {
       const container = document.getElementById('floating-popups');
+      if (!container) return;
+      while (container.childElementCount >= 3) {
+        container.firstElementChild?.remove();
+      }
       const div = document.createElement('div');
       div.className = 'float-msg';
       div.textContent = text;
@@ -121,10 +484,10 @@
       const mins = Math.floor(game.elapsed / 60);
       const secs = Math.floor(game.elapsed % 60);
       document.getElementById('hud-timer').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
-      document.getElementById('hud-act-label').textContent = `ACT ${game.act} / 4`;
+      document.getElementById('hud-act-label').textContent = game.state === 'boss' ? 'FINAL BOSS' : `ACT ${game.act} / 4`;
 
       const goal = game.goalDistance || 5400;
-      const pct = Math.min(100, (game.worldDist / goal) * 100);
+      const pct = game.state === 'boss' ? 100 : Math.min(100, (game.worldDist / goal) * 100);
       document.getElementById('progress-fill').style.width = `${pct}%`;
       document.getElementById('progress-santa').style.left = `${pct}%`;
 
@@ -146,7 +509,6 @@
       }
       document.getElementById('hud-lives').innerHTML = heartsHtml;
 
-      // Active Powerups with 3D-styled badges
       const pBox = document.getElementById('powerups-active');
       const pills = [];
       if (game.powers.jetpack > 0) pills.push(`<span class="p-pill p-jet"><i class="p-dot"></i>JETPACK ${game.powers.jetpack.toFixed(1)}s</span>`);
@@ -157,7 +519,6 @@
       if (game.combo >= 5) pills.push(`<span class="p-pill p-mul"><i class="p-dot"></i>FEVER 1.5X</span>`);
       pBox.innerHTML = pills.join('');
 
-      // 3-Stage Incremental Nitro Boost Bars (fills as you collect gifts!)
       const nBtn = document.getElementById('btn-nitro');
       const nLbl = document.getElementById('nitro-label');
       if (nBtn && nLbl) {
@@ -169,11 +530,11 @@
         for (let s = 1; s <= 3; s++) {
           const seg = document.getElementById(`nitro-s${s}`);
           if (seg) {
-            const pct = Math.max(0, Math.min(1, fillVal - (s - 1))) * 100;
-            seg.classList.toggle('filled', pct >= 99.9);
-            seg.style.background = pct >= 99.9
+            const pctFill = Math.max(0, Math.min(1, fillVal - (s - 1))) * 100;
+            seg.classList.toggle('filled', pctFill >= 99.9);
+            seg.style.background = pctFill >= 99.9
               ? 'linear-gradient(90deg, #0ea5e9, #facc15)'
-              : `linear-gradient(90deg, #38bdf8 ${pct}%, rgba(255,255,255,0.14) ${pct}%)`;
+              : `linear-gradient(90deg, #38bdf8 ${pctFill}%, rgba(255,255,255,0.14) ${pctFill}%)`;
           }
         }
       }
@@ -182,14 +543,31 @@
     showEndScreen(victory, game) {
       this.showScreen('end');
       const pName = game.playerName || 'Hero';
+      const statusPill = document.getElementById('end-status-pill');
+      if (statusPill) {
+        statusPill.textContent = victory ? '🏆 VICTORY • AARBEE HQ' : '❄️ GAME OVER';
+        statusPill.classList.toggle('gameover', !victory);
+      }
+      const rankPill = document.getElementById('end-rank-pill');
+      if (rankPill) {
+        if (victory) {
+          rankPill.style.display = 'inline-block';
+          rankPill.textContent = '⚡ Recording verified full completion...';
+        } else {
+          rankPill.style.display = 'none';
+          rankPill.textContent = '';
+        }
+      }
       document.getElementById('end-title').textContent = victory
         ? `WELCOME TO AARBEE STRUCTURES HQ, ${pName.toUpperCase()}!`
         : `GREAT EFFORT, ${pName.toUpperCase()}!`;
       document.getElementById('end-subtitle').textContent = victory
-        ? `Santa & ${pName} arrived safely at the AARBEE Structures Corporate Office!`
-        : `Reached Act ${game.act} — Try again to reach AARBEE Structures Office!`;
+        ? `Santa & ${pName} defeated The Steel Guardian and arrived at AARBEE Structures Corporate Office!`
+        : game.reachedBoss
+          ? `Fell battling The Steel Guardian outside AARBEE Structures HQ — start a new run to claim victory!`
+          : `Reached Act ${game.act} — Try again to defeat The Steel Guardian and reach AARBEE Structures HQ!`;
       document.getElementById('santa-thanks').textContent = victory
-        ? `🎅 "Ho Ho Ho, ${pName}! Thank you so much for guiding my Royal Chariot through snow mountains, swamps, cities, and monsters all the way to the AARBEE Structures HQ! Merry Christmas!"`
+        ? `🎅 "Ho Ho Ho, ${pName}! Thank you for guiding my Royal Chariot, conquering the Steel Guardian, and reaching AARBEE Structures HQ! Merry Christmas!"`
         : `🎅 "Ho Ho Ho, ${pName}! Thanks for helping me brave the wilds! Let's team up again and make it all the way to AARBEE Structures HQ!"`;
       document.getElementById('end-score').textContent = game.score.toLocaleString();
       const mins = Math.floor(game.elapsed / 60);
@@ -201,8 +579,26 @@
       document.getElementById('end-combo').textContent = `x${game.maxCombo}`;
       document.getElementById('end-purple-books').textContent = game.purpleCollected;
       document.getElementById('end-purple-answers').textContent = `${game.purpleCorrect} / ${game.purpleCollected}`;
-      const stars = victory ? (game.lives === 3 ? '⭐⭐⭐' : game.lives === 2 ? '⭐⭐' : '⭐') : '❄️';
+      const stars = victory ? (game.lives >= 3 ? '⭐⭐⭐' : game.lives === 2 ? '⭐⭐' : '⭐') : '❄️';
       document.getElementById('end-stars').textContent = stars;
+
+      const retryBtn = document.getElementById('btn-retry');
+      if (retryBtn) {
+        retryBtn.textContent = victory ? 'PLAY AGAIN' : 'RESTART RUN';
+      }
+    },
+
+    showSubmissionRank(res) {
+      const rankPill = document.getElementById('end-rank-pill');
+      if (!rankPill) return;
+      if (!res || !res.ok || res.localOnly || !res.rank) {
+        rankPill.style.display = 'none';
+        return;
+      }
+      const runs = res.attemptsToComplete || 1;
+      const runsLabel = runs === 1 ? '1 Run!' : `${runs} Runs`;
+      rankPill.style.display = 'inline-block';
+      rankPill.textContent = `🏆 Verified Rank #${res.rank} of ${res.totalPlayers || res.rank} • Cleared in ${runsLabel}`;
     },
 
     showQuiz(question, duration, maxDuration = 10.0) {

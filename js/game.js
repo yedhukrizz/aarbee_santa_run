@@ -22,10 +22,10 @@
       this.audio = new global.AudioEngine();
       this.difficulty = 'normal'; // easy | normal | hardcore | legend
       this.diffConfig = {
-        easy: { lives: 5, startShield: false, speedMult: 0.82, spawnMult: 1.0, quizSec: 14.0, scoreMult: 1.0 },
+        easy: { lives: 4, startShield: false, speedMult: 0.82, spawnMult: 1.0, quizSec: 14.0, scoreMult: 1.0 },
         normal: { lives: 3, startShield: false, speedMult: 1.0, spawnMult: 1.0, quizSec: 10.0, scoreMult: 1.0 },
-        hardcore: { lives: 2, startShield: false, speedMult: 1.22, spawnMult: 0.9, quizSec: 7.5, scoreMult: 1.5 },
-        legend: { lives: 0, startShield: true, speedMult: 1.38, spawnMult: 0.78, quizSec: 6.0, scoreMult: 2.5 }
+        hardcore: { lives: 3, startShield: false, speedMult: 1.22, spawnMult: 0.9, quizSec: 7.5, scoreMult: 1.5 },
+        legend: { lives: 3, startShield: true, speedMult: 1.38, spawnMult: 0.78, quizSec: 6.0, scoreMult: 2.5 }
       };
       this.quizDeck = global.QuizDeck ? new global.QuizDeck() : null;
       this.state = 'title'; // title | playing | paused | quiz | gameover | victory
@@ -105,6 +105,9 @@
       this.projectiles = [];
       this.particles = [];
       this.finishGate = null;
+      this.boss = null;
+      this.reachedBoss = false;
+      this.pausedFromState = 'playing';
       this.spawnTimer = 0;
       this.sceneryTimer = 0;
 
@@ -295,15 +298,28 @@
 
     _bindControls() {
       window.addEventListener('keydown', (e) => {
-        if (this.state === 'title' && (e.code === 'Space' || e.code === 'Enter')) {
+        const activeTag = document.activeElement && document.activeElement.tagName;
+        const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+
+        if (e.code === 'Escape' && this.ui && this.ui.hasOpenModal && this.ui.hasOpenModal()) {
+          this.ui.closeTopModal();
+          return;
+        }
+        if (this.ui && this.ui.hasOpenModal && this.ui.hasOpenModal()) {
+          return;
+        }
+
+        if (this.state === 'title' && e.code === 'Enter' && !isTyping) {
           this.start();
           return;
         }
         if (e.code === 'KeyP' || e.code === 'Escape') {
-          if (this.state === 'playing') this.pause();
+          if (this.state === 'playing' || this.state === 'boss') this.pause();
           else if (this.state === 'paused') this.resume();
           return;
         }
+        if (isTyping) return;
+
         if (e.code === 'KeyM') {
           const muted = this.audio.toggleMute();
           this.ui.updateMute(muted);
@@ -325,7 +341,7 @@
           else if (e.code === 'Digit4' || e.code === 'Numpad4') this.answerQuiz(3);
           return;
         }
-        if (this.state !== 'playing') return;
+        if (this.state !== 'playing' && this.state !== 'boss') return;
 
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.moveLane(-1);
         else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.moveLane(1);
@@ -344,15 +360,16 @@
 
       // Touch swipe controls
       let touchX = 0, touchY = 0;
-      window.addEventListener('touchstart', (e) => {
+      const canvasEl = this.renderer.domElement;
+      canvasEl.addEventListener('touchstart', (e) => {
         if (e.touches.length > 0) {
           touchX = e.touches[0].clientX;
           touchY = e.touches[0].clientY;
         }
       }, { passive: true });
 
-      window.addEventListener('touchend', (e) => {
-        if (this.state !== 'playing' || e.changedTouches.length === 0) return;
+      canvasEl.addEventListener('touchend', (e) => {
+        if ((this.state !== 'playing' && this.state !== 'boss') || e.changedTouches.length === 0) return;
         const dx = e.changedTouches[0].clientX - touchX;
         const dy = e.changedTouches[0].clientY - touchY;
         if (Math.abs(dx) < 20 && Math.abs(dy) < 20) {
@@ -378,9 +395,34 @@
       if (this.quizDeck) this.quizDeck._refill();
 
       this.audio.init();
+      this.audio.setPaused(false);
+      this.audio.setAct(1);
+      this.audio.setMusicContext('gameplay');
       this.audio.startMusic();
       this._clearDynamicEntities();
       this.ui.stopConfetti();
+      this.ui.updateBossHUD(null);
+      this.ui.hideQuiz();
+      this.reachedBoss = false;
+      this.bossApproachWarned = false;
+      this.pausedFromState = 'playing';
+      this._reportSessionFailed();
+      this.campaignSession = null;
+      if (global.CampaignAPI) {
+        const pid = global.CampaignAPI.getOrCreatePlayerId();
+        const runSession = { sessionId: 'LOCAL', playerId: pid, completed: false };
+        this.campaignSession = runSession;
+        global.CampaignAPI.startSession({
+          playerId: pid,
+          nickname: this.playerName || 'Hero',
+          difficulty: this.difficulty
+        }).then((ses) => {
+          if (this.campaignSession === runSession && ses && ses.sessionId) {
+            runSession.sessionId = ses.sessionId;
+            runSession.attemptNumber = ses.attemptNumber || null;
+          }
+        });
+      }
 
       this.state = 'intro';
       this.introTimer = 3.6;
@@ -442,16 +484,63 @@
     }
 
     pause() {
-      if (this.state !== 'playing') return;
+      if (this.state !== 'playing' && this.state !== 'boss') return;
+      this.pausedFromState = this.state;
       this.state = 'paused';
+      this.audio.setPaused(true);
       this.ui.showScreen('pause');
     }
 
     resume() {
       if (this.state !== 'paused') return;
-      this.state = 'playing';
+      this.state = this.pausedFromState || 'playing';
+      this.audio.setPaused(false);
       this.lastTime = performance.now();
       this.ui.showScreen('hud');
+    }
+
+    _reportSessionFailed() {
+      if (!global.CampaignAPI || !this.campaignSession) return;
+      if (this.campaignSession.completed || this.campaignSession.failedReported) return;
+      this.campaignSession.failedReported = true;
+      global.CampaignAPI.failSession({
+        sessionId: this.campaignSession.sessionId,
+        playerId: this.campaignSession.playerId,
+        actReached: this.act || 1,
+        xp: this.score || 0
+      });
+    }
+
+    returnToHome() {
+      this._reportSessionFailed();
+      this._clearDynamicEntities();
+      if (this.homeCottage) {
+        this.scene.remove(this.homeCottage);
+        this.homeCottage = null;
+      }
+      this.ui.stopConfetti();
+      this.ui.setCutscene(false);
+      this.ui.hideQuiz();
+      this.ui.updateBossHUD(null);
+      if (this.composer) this.composer.setCutsceneDoF(false);
+
+      this.state = 'title';
+      this.reachedBoss = false;
+      this.act = 1;
+      this._applyActVisuals(1);
+      this.scene.background.setHex(ACT_PALETTES[1].sky);
+      this.scene.fog.color.setHex(ACT_PALETTES[1].fog);
+      this.playerRoot.position.set(0, 0, 0);
+      this.playerRoot.rotation.set(0, 0, 0);
+      this.santa.position.set(0, 0.52, 0);
+      this.santa.rotation.set(0, 0, 0);
+      this.santa.visible = true;
+      this.convoy.visible = true;
+      this.audio.setPaused(false);
+      this.audio.setAct(1);
+      this.audio.setMusicContext('home');
+      if (this.audio.unlocked) this.audio.startMusic();
+      this.ui.showScreen('title');
     }
 
     moveLane(dir) {
@@ -490,6 +579,7 @@
 
     _triggerSlamShockwave() {
       this.shakeTimer = 0.25;
+      this.audio.playSlam();
       this._spawnBurst(new THREE.Vector3(this.playerRoot.position.x, 0.4, 0), 0x38bdf8, 20);
       let cleared = 0;
       for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -506,20 +596,20 @@
       }
       if (cleared > 0) {
         this.score += cleared * 250;
-        this.audio.playEnemyHit();
+        this.audio.playEnemyDefeat();
         this.ui.showFloatingText(`SLAM SHOCKWAVE! +${cleared * 250}`, '#38bdf8');
       }
     }
 
     triggerDash() {
-      if (this.nitroCharges <= 0 || this.state !== 'playing') return;
+      if (this.nitroCharges <= 0 || (this.state !== 'playing' && this.state !== 'boss')) return;
       this.nitroFill = Math.max(0, this.nitroFill - 1.0);
       this.nitroCharges = Math.floor(this.nitroFill);
       this.nitroStage = Math.min(3, this.nitroStage + 1);
       this.dashTimer = 1.6;
       // Nitro does NOT grant invincibility!
       this.shakeTimer = 0.25;
-      this.audio.playPowerup();
+      this.audio.playNitro();
       const stageNames = ['', 'NITRO STAGE I!', 'NITRO STAGE II!', 'HYPER NITRO III!'];
       const stageColors = ['', '#38bdf8', '#a855f7', '#facc15'];
       this.ui.showFloatingText(stageNames[this.nitroStage], stageColors[this.nitroStage]);
@@ -551,6 +641,10 @@
       if (this.finishGate) {
         this.scene.remove(this.finishGate);
         this.finishGate = null;
+      }
+      if (this.boss) {
+        this.boss.dispose();
+        this.boss = null;
       }
     }
 
@@ -811,15 +905,65 @@
 
     _triggerGameOver() {
       this.state = 'gameover';
+      this._reportSessionFailed();
       this.audio.stopMusic();
       this.audio.playGameOver();
+      this.ui.updateBossHUD(null);
       this._saveHighScore();
       this.ui.showEndScreen(false, this);
+    }
+
+    _startBossFight() {
+      // Clear lingering road hazards/monsters so the Boss Arena is clean and readable
+      [this.obstacles, this.enemies, this.dyingEnemies].forEach((arr) => {
+        arr.forEach((m) => this.scene.remove(m));
+        arr.length = 0;
+      });
+      if (this.boss) {
+        this.boss.dispose();
+        this.boss = null;
+      }
+      this.reachedBoss = true;
+      this.act = 4;
+      this._applyActVisuals(4);
+      this.state = 'boss';
+      this.boss = new global.SteelGuardianBoss(this.scene, this.audio, this.difficulty, LANE_X);
+      this.audio.setMusicContext('boss');
+      this.audio.startMusic();
+      this.ui.showActBanner('🤖 THE STEEL GUARDIAN', 'FINAL BOSS • PRESS [F] OR TAP TO FIRE SNOWBALLS!');
+      this.ui.updateBossHUD(this.boss);
+    }
+
+    _spawnBossSupportPickup() {
+      const laneIdx = Math.floor(Math.random() * 3);
+      const laneX = LANE_X[laneIdx];
+      const roll = Math.random();
+      if (roll < 0.45) {
+        const p = global.Builders.buildPowerup(Math.random() < 0.6 ? 'blaster' : 'shield');
+        p.position.set(laneX, 1.25, -44);
+        p.userData.baseX = laneX;
+        this.scene.add(p);
+        this.powerups.push(p);
+      } else {
+        for (let i = 0; i < 3; i++) {
+          const c = global.Builders.buildCollectible('coin');
+          c.position.set(laneX, 1.05, -42 - i * 3);
+          c.userData.baseX = laneX;
+          this.scene.add(c);
+          this.collectibles.push(c);
+        }
+      }
     }
 
     _startEnteringHQ() {
       this.state = 'entering_hq';
       this.hqAnimTimer = 3.5;
+      this.ui.updateBossHUD(null);
+      if (this.boss) {
+        this.boss.dispose();
+        this.boss = null;
+      }
+      this.audio.setMusicContext('gameplay');
       this.audio.playVictory();
       this.ui.setCutscene(true, 'AARBEE STRUCTURES HQ — Delivery Complete! Merry Christmas!');
       this.ui.startConfetti();
@@ -828,6 +972,8 @@
         this.finishGate = global.Builders.buildAarbbeeFinishGate(this.textures);
         this.finishGate.position.set(0, 0, -18);
         this.scene.add(this.finishGate);
+      } else if (this.finishGate.position.z < -24) {
+        this.finishGate.position.z = -18;
       }
       for (let i = 0; i < 4; i++) {
         this._spawnBurst(
@@ -841,9 +987,10 @@
     _triggerVictory() {
       this.state = 'victory';
       this.ui.setCutscene(false);
+      this.ui.updateBossHUD(null);
       if (this.composer) this.composer.setCutsceneDoF(false);
       this.audio.stopMusic();
-      this.audio.playVictory();
+      this.audio.playCelebration();
       this.score += this.lives * 1000; // Heart bonus!
       this._saveHighScore();
       // Fireworks!
@@ -855,6 +1002,30 @@
         );
       }
       this.ui.showEndScreen(true, this);
+      if (global.CampaignAPI) {
+        const ses = this.campaignSession || {
+          sessionId: 'LOCAL',
+          playerId: global.CampaignAPI.getOrCreatePlayerId(),
+        };
+        ses.completed = true;
+        const totalTimeMs = Math.max(1000, Math.round((this.elapsed || 0) * 1000));
+        global.CampaignAPI.submitCompletedRun({
+          sessionId: ses.sessionId,
+          playerId: ses.playerId,
+          nickname: this.playerName || 'Hero',
+          totalTimeMs,
+          xp: this.score,
+          difficulty: this.difficulty,
+          giftsCollected: this.gifts,
+          blueprintsCollected: this.purpleCorrect,
+          bossDefeated: true,
+          actsCompleted: 4
+        }).then((subRes) => {
+          if (this.state === 'victory' && this.ui.showSubmissionRank) {
+            this.ui.showSubmissionRank(subRes);
+          }
+        });
+      }
     }
 
     _saveHighScore() {
@@ -895,7 +1066,7 @@
         } else {
           this.ui.showFloatingText('STEEL MASTER! +1500', '#a855f7');
         }
-        this.audio.playActTransition();
+        this.audio.playQuizCorrect();
         this.state = 'playing';
       } else {
         if (this.powers.shield && this.lives <= 0) {
@@ -910,7 +1081,7 @@
         this.combo = 1;
         this.invincibleTimer = 2.0;
         this.shakeTimer = 0.4;
-        this.audio.playDamage();
+        this.audio.playQuizWrong();
         this.ui.showFloatingText('WRONG ANSWER!', '#f43f5e');
         if (this.lives <= 0 && !this.powers.shield) {
           this._triggerGameOver();
@@ -999,7 +1170,7 @@
           this.ui.setCutscene(false);
           if (this.composer) this.composer.setCutsceneDoF(false);
           this.state = 'playing';
-          this.ui.showActBanner(ACT_NAMES[1]);
+          this.ui.showActBanner(ACT_NAMES[1], 'STAGE 1 OF 4 • JOURNEY TO AARBEE HQ');
         }
         return;
       }
@@ -1061,43 +1232,78 @@
         return;
       }
 
-      // --- PLAYING STATE ---
+      // --- BOSS FIGHT OR PLAYING STATE ---
       this.elapsed += dt;
+      const cfg = this.diffConfig[this.difficulty] || this.diffConfig.normal;
+      const feverMult = this.combo >= 5 ? 1.5 : 1.0;
+      const mult = (this.powers.multiplier > 0 ? 2 : 1) * cfg.scoreMult * feverMult;
+
+      if (this.state === 'boss') {
+        const bossSpeed = (32 + (this.dashTimer > 0 ? 18 : 0)) * cfg.speedMult;
+        this._stepPlayerAndEnvironment(dt, bossSpeed, now);
+        const steppedOk = this._stepProjectilesAndItems(dt, bossSpeed, mult);
+        if (!steppedOk) {
+          this._renderScene(now * 0.001);
+          return;
+        }
+        if (this.boss) {
+          const playerMinY = this.playerY;
+          const playerMaxY = this.playerY + (this.slideTimer > 0 ? 1.05 : 2.35);
+          const px = this.playerRoot.position.x;
+          this.boss.update(dt, now * 0.001, this.lane, {
+            onBurst: (pos, col, count) => this._spawnBurst(pos, col, count),
+            onSpawnSupport: () => this._spawnBossSupportPickup(),
+            checkPlayerHit: (atk) => {
+              if (Math.abs(atk.position.z) < 0.95 && Math.abs(atk.position.x - px) < 1.15) {
+                if (playerMaxY > atk.userData.minY && playerMinY < atk.userData.maxY) {
+                  this._takeHit();
+                  return true;
+                }
+              }
+              return false;
+            },
+            onDefeated: () => {
+              this.score += 3000;
+              this.ui.showFloatingText('STEEL GUARDIAN DEFEATED! +3000', '#facc15');
+              this._startEnteringHQ();
+            }
+          });
+          this.ui.updateBossHUD(this.boss);
+        }
+        this.ui.updateHUD(this);
+        this._renderScene(now * 0.001);
+        return;
+      }
+
+      // --- PLAYING STATE ---
       this.purpleTimer -= dt;
       if (this.worldDist >= GOAL_DISTANCE) {
-        this._startEnteringHQ();
+        this._startBossFight();
         this._renderScene(now * 0.001);
         return;
       }
 
       // Determine Act by Distance Progress (4 Stages)
       const prog = this.worldDist / GOAL_DISTANCE;
+      if (!this.bossApproachWarned && prog >= 0.9) {
+        this.bossApproachWarned = true;
+        this.ui.showFloatingText('⚠️ STEEL GUARDIAN AHEAD!', '#f97316');
+      }
       const newAct = Math.min(4, Math.floor(prog * 4) + 1);
       if (newAct !== this.act) {
+        const prevAct = this.act;
         this.act = newAct;
         this.audio.setAct(newAct);
-        this.audio.playActTransition();
+        this.audio.playStageClear();
         this._applyActVisuals(newAct);
-        this.ui.showActBanner(ACT_NAMES[newAct]);
+        this.ui.showActBanner(ACT_NAMES[newAct], `STAGE ${prevAct} CLEAR! → STAGE ${newAct} OF 4`);
         // Stage Completion Celebration Emote!
         this.emoteTimer = 1.6;
         this.emoteType = 'stage';
         this._spawnCollectRing(new THREE.Vector3(this.playerRoot.position.x, 1.2, 0), 0x38bdf8);
       }
 
-      // Smoothly lerp sky & fog toward current Act palette (or temporary Powerup Color Theme!)
-      const targetPal = ACT_PALETTES[this.act];
-      if (this.powerThemeTimer > 0) {
-        this.powerThemeTimer -= dt;
-        this.scene.background.lerp(this.powerThemeColor, dt * 4.5);
-        this.scene.fog.color.lerp(this.powerThemeColor, dt * 4.5);
-      } else {
-        this.scene.background.lerp(new THREE.Color(targetPal.sky), dt * 1.8);
-        this.scene.fog.color.lerp(new THREE.Color(targetPal.fog), dt * 1.8);
-      }
-
       // Faster Initial Run Speed (38 -> 72) + 3-Stage Nitro + Speed-Up Ramps!
-      const cfg = this.diffConfig[this.difficulty] || this.diffConfig.normal;
       let speed = (38 + prog * 34) * cfg.speedMult;
       if (this.powers.jetpack > 0) speed += 14;
       if (this.rampBoostTimer > 0) {
@@ -1109,24 +1315,179 @@
       } else {
         this.nitroStage = 0;
       }
+      this.worldDist += speed * dt;
+      this.score += Math.floor(speed * dt * 1.5 * mult);
+
+      // Spawn Finish Gate silhouette in the distance when approaching GOAL_DISTANCE
+      if (!this.finishGate && this.worldDist >= GOAL_DISTANCE - 220) {
+        this.finishGate = global.Builders.buildAarbbeeFinishGate(this.textures);
+        this.finishGate.position.set(0, 0, -(GOAL_DISTANCE - this.worldDist) - 28);
+        this.scene.add(this.finishGate);
+      }
+      if (this.finishGate) {
+        this.finishGate.position.z += speed * dt;
+      }
+
+      this._stepPlayerAndEnvironment(dt, speed, now);
+
+      // Spawn waves
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0) {
+        this._spawnWave();
+        this.spawnTimer = Math.max(0.40, (1.2 - (this.worldDist / GOAL_DISTANCE) * 0.55) * (cfg.spawnMult || 1.0));
+      }
+
+      // Update obstacles & check collisions
+      const playerMinY = this.playerY;
+      const playerMaxY = this.playerY + (this.slideTimer > 0 ? 1.05 : 2.35);
+      const px = this.playerRoot.position.x;
+
+      for (let i = this.obstacles.length - 1; i >= 0; i--) {
+        const o = this.obstacles[i];
+        const extraZ = o.userData.speedZ || 0;
+        o.position.z += (speed + extraZ) * dt;
+        const bx = o.userData.baseX !== undefined ? o.userData.baseX : o.position.x;
+        o.position.x = bx + this._getCurveX(o.position.z);
+        if (Math.abs(o.position.z) < 0.95 && Math.abs(bx - px) < 1.15) {
+          if (o.userData.isSpeedRamp && this.isGrounded) {
+            this.rampBoostTimer = 1.6;
+            this.score += 200 * mult;
+            this.audio.playPowerup();
+            this.ui.showFloatingText('SPEED RAMP! +200', '#38bdf8');
+          } else if (o.userData.isLaunchRamp && this.isGrounded) {
+            this.vy = 11.5;
+            this.isGrounded = false;
+            this.score += 100 * mult;
+            this.audio.playJump();
+            this.ui.showFloatingText('RIDGE BOOST! +100', '#38bdf8');
+          } else if (!o.userData.isLaunchRamp && !o.userData.isSpeedRamp && playerMaxY > o.userData.minY && playerMinY < o.userData.maxY) {
+            this._takeHit();
+          } else if (!o.userData.nearMissed && !o.userData.isLaunchRamp && !o.userData.isSpeedRamp) {
+            o.userData.nearMissed = true;
+            this.score += 150 * mult;
+            this.ui.showFloatingText('CLOSE CALL! +150', '#22c55e');
+          }
+        }
+        if (o.position.z > 16) {
+          this.scene.remove(o);
+          this.obstacles.splice(i, 1);
+        }
+      }
+
+      // Update enemies
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        const extraZ = e.userData.speedZ || 0;
+        e.position.z += (speed + extraZ) * dt;
+        const ebx = e.userData.baseX !== undefined ? e.userData.baseX : e.position.x;
+        e.position.x = ebx + this._getCurveX(e.position.z);
+        const mRun = this.runPhase * 1.2 + i;
+        if (e.userData.rotor) e.userData.rotor.rotation.y += dt * 18;
+        if (e.userData.fireEmber) {
+          e.userData.fireEmber.scale.setScalar(0.8 + Math.sin(mRun * 3.5) * 0.35);
+          e.userData.fireEmber.rotation.y += dt * 6;
+        }
+        if (e.userData.legL && e.userData.legR) {
+          const sw = Math.sin(mRun) * 0.72;
+          e.userData.legL.rotation.x = sw;
+          e.userData.legR.rotation.x = -sw;
+          e.position.y = Math.abs(Math.sin(mRun)) * 0.18;
+        }
+        if (e.userData.armL && e.userData.armR) {
+          const sw = Math.sin(mRun) * 0.55;
+          e.userData.armL.rotation.x = -sw;
+          e.userData.armR.rotation.x = sw;
+        }
+        if (e.userData.tendrils) {
+          e.userData.tendrils.forEach((td, idx) => {
+            td.rotation.x = Math.sin(mRun * 0.8 + idx) * 0.35;
+          });
+        }
+        const distZ = -e.position.z;
+        if (distZ > 18 && distZ < 48) {
+          if (e.userData.alertIcon) {
+            e.userData.alertIcon.visible = true;
+            e.userData.alertIcon.position.y = (e.userData.maxY || 2.5) + 0.65 + Math.sin(mRun * 1.5) * 0.15;
+          }
+          e.rotation.y = Math.atan2(px - ebx, 25) * 0.45;
+          e.rotation.x = 0;
+        } else if (distZ >= -1 && distZ <= 18) {
+          if (e.userData.alertIcon) e.userData.alertIcon.visible = Math.floor(mRun * 2) % 2 === 0;
+          e.rotation.y = Math.atan2(px - ebx, 12) * 0.6;
+          e.rotation.x = 0.22;
+          if (e.userData.armL && e.userData.armR) {
+            e.userData.armL.rotation.x = -1.65 + Math.sin(mRun * 2) * 0.25;
+            e.userData.armR.rotation.x = -1.65 - Math.sin(mRun * 2) * 0.25;
+          }
+        } else {
+          if (e.userData.alertIcon) e.userData.alertIcon.visible = false;
+          e.rotation.y = 0;
+          e.rotation.x = 0;
+        }
+        if (e.userData.enemyType === 'slenderman' && !e.userData.teleported && e.position.z > -68 && e.position.z < -42) {
+          e.userData.teleported = true;
+          this._spawnBurst(e.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 0x3b0764, 14);
+          e.position.z += 14;
+          e.userData.baseX = LANE_X[this.lane];
+          e.position.x = e.userData.baseX + this._getCurveX(e.position.z);
+          this._spawnBurst(e.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xa855f7, 14);
+          this.ui.showFloatingText('SLENDERMAN AMBUSH!', '#c084fc');
+        }
+        if (Math.abs(e.position.z) < 1.0 && Math.abs(ebx - px) < 1.1) {
+          if (this.vy < -2 && this.playerY > 1.0 && e.userData.enemyType !== 'drone') {
+            this.vy = 13.5;
+            this.isGrounded = false;
+            this.enemies.splice(i, 1);
+            e.userData.deathTimer = 0.85;
+            e.userData.deathMode = 'fire';
+            if (e.userData.alertIcon) e.userData.alertIcon.visible = false;
+            this.dyingEnemies.push(e);
+            this.enemiesDefeated++;
+            const sPts = Math.round(350 * this.combo * mult);
+            this.score += sPts;
+            this.audio.playEnemyDefeat();
+            this.ui.showFloatingText(`STOMP! +${sPts}`, '#facc15');
+            continue;
+          } else if (playerMaxY > e.userData.minY && playerMinY < e.userData.maxY) {
+            this._takeHit();
+          }
+        }
+        if (e.position.z > 16) {
+          this.scene.remove(e);
+          this.enemies.splice(i, 1);
+        }
+      }
+
+      if (!this._stepProjectilesAndItems(dt, speed, mult)) {
+        this._renderScene(now * 0.001);
+        return;
+      }
+
+      this.ui.updateHUD(this);
+      this._renderScene(now * 0.001);
+    }
+
+    _stepPlayerAndEnvironment(dt, speed, now) {
+      // Smoothly lerp sky & fog toward current Act palette (or temporary Powerup Color Theme)
+      const targetPal = ACT_PALETTES[this.act];
+      if (this.powerThemeTimer > 0) {
+        this.powerThemeTimer -= dt;
+        this.scene.background.lerp(this.powerThemeColor, dt * 4.5);
+        this.scene.fog.color.lerp(this.powerThemeColor, dt * 4.5);
+      } else {
+        this.scene.background.lerp(new THREE.Color(targetPal.sky), dt * 1.8);
+        this.scene.fog.color.lerp(new THREE.Color(targetPal.fog), dt * 1.8);
+      }
+
       if (this.nitroFill < this.nitroMaxCharges) {
         this.nitroFill = Math.min(this.nitroMaxCharges, this.nitroFill + dt * 0.06);
       }
       this.nitroCharges = Math.floor(this.nitroFill);
-      this.worldDist += speed * dt;
 
-      // Distance score (with Fever Mode 1.5x when combo >= 5)
-      const feverMult = this.combo >= 5 ? 1.5 : 1.0;
-      const mult = (this.powers.multiplier > 0 ? 2 : 1) * cfg.scoreMult * feverMult;
-      this.score += Math.floor(speed * dt * 1.5 * mult);
-
-      // Combo decay
       if (this.combo > 1) {
         this.comboTimer -= dt;
         if (this.comboTimer <= 0) this.combo = 1;
       }
-
-      // Timers
       if (this.invincibleTimer > 0) this.invincibleTimer -= dt;
       if (this.shakeTimer > 0) this.shakeTimer -= dt;
       if (this.blasterCooldown > 0) this.blasterCooldown -= dt;
@@ -1140,17 +1501,7 @@
         this.fireSnowball();
       }
 
-      // Spawn Finish Gate when approaching GOAL_DISTANCE
-      if (!this.finishGate && this.worldDist >= GOAL_DISTANCE - 220) {
-        this.finishGate = global.Builders.buildAarbbeeFinishGate(this.textures);
-        this.finishGate.position.set(0, 0, -(GOAL_DISTANCE - this.worldDist));
-        this.scene.add(this.finishGate);
-      }
-      if (this.finishGate) {
-        this.finishGate.position.z += speed * dt;
-      }
-
-      // Crisp Lane Movement & Reduced Chariot Suspension Wobble
+      // Lane movement & Chariot Suspension
       this.playerRoot.rotation.y = 0;
       const dx = this.targetX - this.playerRoot.position.x;
       this.laneVel += (dx * 165 - this.laneVel * 22) * dt;
@@ -1164,7 +1515,6 @@
       this.suspDip = -Math.min(0.08, Math.abs(this.laneVel) * 0.005);
       this.santa.userData.bodyGroup.rotation.z = this.suspRoll * 0.35;
 
-      // Toggle Chariot Snow Skid-Rails + Spawn Road Skid Marks when steering or landing!
       if (this.convoy.userData.snowRailL) {
         this.convoy.userData.snowRailL.visible = this.isGrounded;
         this.convoy.userData.snowRailR.visible = this.isGrounded;
@@ -1201,7 +1551,6 @@
       }
       this.playerRoot.position.y = this.playerY + (this.isGrounded ? this.suspDip : 0);
 
-      // 5-Reindeer Grand Convoy Gallop Animation
       const gallop = this.runPhase * 1.1;
       (this.convoy.userData.deerList || []).forEach((d, idx) => {
         const ph = gallop + idx * 0.65;
@@ -1213,7 +1562,6 @@
         d.userData.legBR.rotation.x = -Math.sin(ph + 0.4) * 0.78;
       });
 
-      // Slide animation & scale (Santa ducks inside Chariot)
       if (this.slideTimer > 0) {
         this.slideTimer -= dt;
         this.santa.userData.bodyGroup.scale.y = 0.52;
@@ -1223,7 +1571,6 @@
         this.santa.userData.bodyGroup.rotation.x = 0;
       }
 
-      // Santa Heroic Chariot Riding Pose + Cool Powerup & Stage Emotes!
       this.runPhase += dt * speed * 0.65;
       this.santa.userData.legL.rotation.x = 0;
       this.santa.userData.legR.rotation.x = 0;
@@ -1231,14 +1578,12 @@
         this.emoteTimer -= dt;
         const cheer = Math.sin(this.emoteTimer * 22) * 0.28;
         if (this.emoteType === 'stage') {
-          // Double-Arm Victory Cheer + Joyful Bounce!
           this.santa.userData.armL.rotation.x = -2.6 + cheer;
           this.santa.userData.armR.rotation.x = -2.6 - cheer;
           this.santa.userData.armL.rotation.z = -0.45;
           this.santa.userData.armR.rotation.z = 0.45;
           this.santa.userData.headGroup.rotation.y = Math.sin(this.emoteTimer * 12) * 0.25;
         } else {
-          // Powerup Heroic 1-Arm Fist Pump + Spin!
           this.santa.userData.armL.rotation.x = -0.65;
           this.santa.userData.armR.rotation.x = -2.5 + cheer;
           this.santa.userData.armR.rotation.z = 0.4;
@@ -1253,13 +1598,11 @@
         this.santa.userData.headGroup.rotation.y = 0;
       }
 
-      // Subtle chariot suspension bounce
       this.santa.userData.bodyGroup.position.y = this.isGrounded ? Math.sin(this.runPhase * 1.5) * 0.04 : 0;
       if (this.slideTimer <= 0) {
         this.santa.userData.bodyGroup.rotation.x = this.vy > 0 ? -0.1 : 0.04;
       }
 
-      // Flowing Scarf, Coat-Tail & Hat Pom-Pom Cloth Physics
       const windWave = Math.sin(this.runPhase * 1.4) * 0.22;
       const velTilt = Math.max(-0.35, Math.min(0.45, -this.vy * 0.025));
       this.santa.userData.scarfSeg1.rotation.x = 0.25 + windWave + velTilt;
@@ -1268,7 +1611,6 @@
       this.santa.userData.coatTail.rotation.x = 0.22 + Math.abs(windWave) * 0.6 + velTilt * 0.5;
       this.santa.userData.hatTipGroup.rotation.x = 0.15 + Math.sin(this.runPhase * 2) * 0.12 + velTilt * 0.6;
 
-      // Jetpack & Shield visuals
       this.santa.userData.jetpack.visible = this.powers.jetpack > 0;
       if (this.powers.jetpack > 0) {
         const flicker = 0.8 + Math.random() * 0.6;
@@ -1280,16 +1622,14 @@
       this.santa.visible = this.invincibleTimer <= 0 || Math.floor(this.invincibleTimer * 16) % 2 === 0;
       this.convoy.visible = this.santa.visible;
 
-      // Scroll road segments along Twists & Turns Curve
+      // Scroll road segments
       for (const seg of this.roadSegments) {
         seg.position.z += speed * dt;
-        if (seg.position.z > 24) {
-          seg.position.z -= 200;
-        }
+        if (seg.position.z > 24) seg.position.z -= 200;
         seg.position.x = this._getCurveX(seg.position.z);
       }
 
-      // Scroll & spawn scenery + distant mountains along Curve
+      // Scenery & distant mountains
       this.sceneryTimer -= dt;
       if (this.sceneryTimer <= 0) {
         this._spawnSceneryRow(-135, this.act);
@@ -1310,7 +1650,7 @@
           this.scenery.splice(i, 1);
         }
       }
-      // Move Chariot & Rudolph PointLights with Player + Update Magic Cloud Shader
+
       this.chariotLight.position.x = this.playerRoot.position.x;
       this.chariotLight.position.y = this.playerY + 2.2;
       this.rudolphLight.position.x = this.playerRoot.position.x;
@@ -1351,7 +1691,6 @@
         }
       }
 
-      // Fleeing 4-Legged Wild Animals (Head facing exact travel direction!)
       for (let i = this.animals.length - 1; i >= 0; i--) {
         const a = this.animals[i];
         a.position.z += (speed + a.userData.vz) * dt;
@@ -1375,140 +1714,36 @@
         }
       }
 
-      // Spawn waves
-      this.spawnTimer -= dt;
-      if (this.spawnTimer <= 0) {
-        this._spawnWave();
-        this.spawnTimer = Math.max(0.40, (1.2 - (this.worldDist / GOAL_DISTANCE) * 0.55) * (cfg.spawnMult || 1.0));
+      // Weather particles
+      const wPos = this.weatherPoints.geometry.attributes.position.array;
+      for (let i = 0; i < wPos.length; i += 3) {
+        wPos[i + 1] -= dt * 4.5;
+        wPos[i + 2] += speed * dt * 0.7;
+        if (wPos[i + 1] < 0) wPos[i + 1] = 22;
+        if (wPos[i + 2] > 12) wPos[i + 2] = -70;
       }
+      this.weatherPoints.geometry.attributes.position.needsUpdate = true;
+      this._updateParticles(dt);
 
-      // Update obstacles & check collisions
-      const playerMinY = this.playerY;
-      const playerMaxY = this.playerY + (this.slideTimer > 0 ? 1.05 : 2.35);
+      // Camera follow & FOV warp
+      const targetFov = this.dashTimer > 0 ? 78 : (this.powers.jetpack > 0 ? 74 : 62 + (this.act - 1) * 1.5);
+      this.camera.fov += (targetFov - this.camera.fov) * dt * 5;
+      this.camera.updateProjectionMatrix();
+
+      const camY = this.cameraMode === 0 ? 7.4 + this.playerY * 0.55 : 4.2 + this.playerY * 0.65;
+      const camZ = this.cameraMode === 0 ? 10.6 : 8.2;
+      const shakeAllow = this.audio && this.audio.reducedMotion ? 0 : 1;
+      const shakeX = this.shakeTimer > 0 ? (Math.random() - 0.5) * 0.45 * shakeAllow : 0;
+      const shakeY = this.shakeTimer > 0 ? (Math.random() - 0.5) * 0.45 * shakeAllow : 0;
+
+      this.camera.position.x += (this.playerRoot.position.x * 0.55 - this.camera.position.x) * Math.min(1, dt * 8) + shakeX;
+      this.camera.position.y += (camY - this.camera.position.y) * Math.min(1, dt * 8) + shakeY;
+      this.camera.position.z = camZ;
+      this.camera.lookAt(this.playerRoot.position.x * 0.35, this.playerY + 0.4, this.state === 'boss' ? -22 : -15);
+    }
+
+    _stepProjectilesAndItems(dt, speed, mult) {
       const px = this.playerRoot.position.x;
-
-      for (let i = this.obstacles.length - 1; i >= 0; i--) {
-        const o = this.obstacles[i];
-        const extraZ = o.userData.speedZ || 0;
-        o.position.z += (speed + extraZ) * dt;
-        const bx = o.userData.baseX !== undefined ? o.userData.baseX : o.position.x;
-        o.position.x = bx + this._getCurveX(o.position.z);
-        if (Math.abs(o.position.z) < 0.95 && Math.abs(bx - px) < 1.15) {
-          if (o.userData.isSpeedRamp && this.isGrounded) {
-            // Speed-Up Ramp Boost!
-            this.rampBoostTimer = 1.6;
-            this.score += 200 * mult;
-            this.audio.playPowerup();
-            this.ui.showFloatingText('SPEED RAMP! +200', '#38bdf8');
-          } else if (o.userData.isLaunchRamp && this.isGrounded) {
-            // Speed Ridge Boost!
-            this.vy = 11.5;
-            this.isGrounded = false;
-            this.score += 100 * mult;
-            this.audio.playJump();
-            this.ui.showFloatingText('RIDGE BOOST! +100', '#38bdf8');
-          } else if (!o.userData.isLaunchRamp && !o.userData.isSpeedRamp && playerMaxY > o.userData.minY && playerMinY < o.userData.maxY) {
-            this._takeHit();
-          } else if (!o.userData.nearMissed && !o.userData.isLaunchRamp && !o.userData.isSpeedRamp) {
-            o.userData.nearMissed = true;
-            this.score += 150 * mult;
-            this.ui.showFloatingText('CLOSE CALL! +150', '#22c55e');
-          }
-        }
-        if (o.position.z > 16) {
-          this.scene.remove(o);
-          this.obstacles.splice(i, 1);
-        }
-      }
-
-      // Update enemies with running legs, arms & Slenderman tendril animations!
-      for (let i = this.enemies.length - 1; i >= 0; i--) {
-        const e = this.enemies[i];
-        const extraZ = e.userData.speedZ || 0;
-        e.position.z += (speed + extraZ) * dt;
-        const ebx = e.userData.baseX !== undefined ? e.userData.baseX : e.position.x;
-        e.position.x = ebx + this._getCurveX(e.position.z);
-        const mRun = this.runPhase * 1.2 + i;
-        if (e.userData.rotor) e.userData.rotor.rotation.y += dt * 18;
-        if (e.userData.fireEmber) {
-          e.userData.fireEmber.scale.setScalar(0.8 + Math.sin(mRun * 3.5) * 0.35);
-          e.userData.fireEmber.rotation.y += dt * 6;
-        }
-        if (e.userData.legL && e.userData.legR) {
-          const sw = Math.sin(mRun) * 0.72;
-          e.userData.legL.rotation.x = sw;
-          e.userData.legR.rotation.x = -sw;
-          e.position.y = Math.abs(Math.sin(mRun)) * 0.18;
-        }
-        if (e.userData.armL && e.userData.armR) {
-          const sw = Math.sin(mRun) * 0.55;
-          e.userData.armL.rotation.x = -sw;
-          e.userData.armR.rotation.x = sw;
-        }
-        if (e.userData.tendrils) {
-          e.userData.tendrils.forEach((td, idx) => {
-            td.rotation.x = Math.sin(mRun * 0.8 + idx) * 0.35;
-          });
-        }
-        // Player Detection & Near-Player Lunge Animations!
-        const distZ = -e.position.z;
-        if (distZ > 18 && distZ < 48) {
-          // Detected Player: Show '!' Alert & turn toward Santa's lane
-          if (e.userData.alertIcon) {
-            e.userData.alertIcon.visible = true;
-            e.userData.alertIcon.position.y = (e.userData.maxY || 2.5) + 0.65 + Math.sin(mRun * 1.5) * 0.15;
-          }
-          e.rotation.y = Math.atan2(px - ebx, 25) * 0.45;
-          e.rotation.x = 0;
-        } else if (distZ >= -1 && distZ <= 18) {
-          // Near Player: Aggressive Lunge / Attack Animation!
-          if (e.userData.alertIcon) e.userData.alertIcon.visible = Math.floor(mRun * 2) % 2 === 0;
-          e.rotation.y = Math.atan2(px - ebx, 12) * 0.6;
-          e.rotation.x = 0.22;
-          if (e.userData.armL && e.userData.armR) {
-            e.userData.armL.rotation.x = -1.65 + Math.sin(mRun * 2) * 0.25;
-            e.userData.armR.rotation.x = -1.65 - Math.sin(mRun * 2) * 0.25;
-          }
-        } else {
-          if (e.userData.alertIcon) e.userData.alertIcon.visible = false;
-          e.rotation.y = 0;
-          e.rotation.x = 0;
-        }
-        // Slenderman Vanish & Sudden Front Teleport Ambush (Fair Reaction Distance!)
-        if (e.userData.enemyType === 'slenderman' && !e.userData.teleported && e.position.z > -68 && e.position.z < -42) {
-          e.userData.teleported = true;
-          this._spawnBurst(e.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 0x3b0764, 14);
-          e.position.z += 14;
-          e.userData.baseX = LANE_X[this.lane];
-          e.position.x = e.userData.baseX + this._getCurveX(e.position.z);
-          this._spawnBurst(e.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xa855f7, 14);
-          this.ui.showFloatingText('SLENDERMAN AMBUSH!', '#c084fc');
-        }
-        if (Math.abs(e.position.z) < 1.0 && Math.abs(ebx - px) < 1.1) {
-          if (this.vy < -2 && this.playerY > 1.0 && e.userData.enemyType !== 'drone') {
-            // Monster Stomp-Kill + Bounce!
-            this.vy = 13.5;
-            this.isGrounded = false;
-            this.enemies.splice(i, 1);
-            e.userData.deathTimer = 0.85;
-            e.userData.deathMode = 'fire';
-            if (e.userData.alertIcon) e.userData.alertIcon.visible = false;
-            this.dyingEnemies.push(e);
-            this.enemiesDefeated++;
-            const sPts = Math.round(350 * this.combo * mult);
-            this.score += sPts;
-            this.audio.playEnemyHit();
-            this.ui.showFloatingText(`STOMP! +${sPts}`, '#facc15');
-            continue;
-          } else if (playerMaxY > e.userData.minY && playerMinY < e.userData.maxY) {
-            this._takeHit();
-          }
-        }
-        if (e.position.z > 16) {
-          this.scene.remove(e);
-          this.enemies.splice(i, 1);
-        }
-      }
 
       // Update projectiles (Snowballs)
       for (let i = this.projectiles.length - 1; i >= 0; i--) {
@@ -1516,24 +1751,36 @@
         b.position.z -= 55 * dt;
         let hit = false;
 
-        for (let j = this.enemies.length - 1; j >= 0; j--) {
-          const e = this.enemies[j];
-          if (Math.abs(b.position.z - e.position.z) < 1.6 && Math.abs(b.position.x - e.position.x) < 1.35) {
-            this._spawnBurst(e.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xf97316, 16);
-            this.enemies.splice(j, 1);
-            // Trigger Flee Death or Fire Death animation!
-            e.userData.deathTimer = 0.95;
-            e.userData.deathMode = Math.random() < 0.5 ? 'flee' : 'fire';
-            if (e.userData.alertIcon) e.userData.alertIcon.visible = false;
-            this.dyingEnemies.push(e);
-
-            this.enemiesDefeated++;
-            const pts = e.userData.points * this.combo * mult;
-            this.score += pts;
-            this.audio.playEnemyHit();
-            this.ui.showFloatingText(`+${pts} BLASTED!`, '#f97316');
+        if (this.state === 'boss' && this.boss && !this.boss.defeated && this.boss.state !== 'entering') {
+          const bp = this.boss.group.position;
+          if (Math.abs(b.position.z - bp.z) < 2.2 && Math.abs(b.position.x - bp.x) < 2.3) {
+            const dmg = this.powers.blaster > 0 || this.dashTimer > 0 ? 2 : 1;
+            this._spawnBurst(b.position.clone(), 0x38bdf8, 12);
+            this.boss.takeDamage(dmg);
+            this.score += Math.round(120 * mult);
             hit = true;
-            break;
+          }
+        }
+
+        if (!hit) {
+          for (let j = this.enemies.length - 1; j >= 0; j--) {
+            const e = this.enemies[j];
+            if (Math.abs(b.position.z - e.position.z) < 1.6 && Math.abs(b.position.x - e.position.x) < 1.35) {
+              this._spawnBurst(e.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xf97316, 16);
+              this.enemies.splice(j, 1);
+              e.userData.deathTimer = 0.95;
+              e.userData.deathMode = Math.random() < 0.5 ? 'flee' : 'fire';
+              if (e.userData.alertIcon) e.userData.alertIcon.visible = false;
+              this.dyingEnemies.push(e);
+
+              this.enemiesDefeated++;
+              const pts = e.userData.points * this.combo * mult;
+              this.score += pts;
+              this.audio.playEnemyDefeat();
+              this.ui.showFloatingText(`+${pts} BLASTED!`, '#f97316');
+              hit = true;
+              break;
+            }
           }
         }
 
@@ -1558,12 +1805,11 @@
         }
       }
 
-      // Animate Dying Enemies (Flee Death & Fire Death!)
+      // Animate Dying Enemies
       for (let i = this.dyingEnemies.length - 1; i >= 0; i--) {
         const de = this.dyingEnemies[i];
         de.userData.deathTimer -= dt;
         if (de.userData.deathMode === 'flee') {
-          // Turn around and sprint away in panic with fire sparks!
           de.rotation.y = Math.PI;
           de.position.z -= 28 * dt;
           de.position.y = Math.abs(Math.sin(de.userData.deathTimer * 28)) * 0.45;
@@ -1571,7 +1817,6 @@
             this._spawnBurst(de.position.clone().add(new THREE.Vector3(0, 0.8, 0)), 0xf97316, 2);
           }
         } else {
-          // Fire Death: Spin, burn & shrink into ashes!
           de.rotation.y += dt * 16;
           de.position.z += speed * 0.4 * dt;
           de.position.y -= dt * 1.2;
@@ -1593,7 +1838,6 @@
         c.rotation.y += dt * 3;
 
         const cbx = c.userData.baseX !== undefined ? c.userData.baseX : c.position.x;
-        // Magnet pull OR gentle snap-in pull for close coins
         if ((this.powers.magnet > 0 && c.position.z > -22 && c.position.z < 3) ||
             (c.userData.kind === 'coin' && c.position.z > -4.5 && c.position.z < 1.5 && Math.abs(cbx - px) < 2.2)) {
           c.userData.baseX = cbx + (px - cbx) * Math.min(1, dt * 12);
@@ -1608,11 +1852,10 @@
             this.scene.remove(c);
             this.collectibles.splice(i, 1);
             this._triggerQuiz();
-            return;
+            return false;
           }
           const giftAdd = c.userData.kind === 'blueprint' ? 25 : c.userData.kind === 'gift' ? 15 : 5;
           this.gifts += giftAdd;
-          // Incremental Nitro Fill according to collecting gifts/coins/blueprints!
           const nitroGain = c.userData.kind === 'blueprint' ? 0.45 : c.userData.kind === 'gift' ? 0.28 : 0.16;
           this.nitroFill = Math.min(this.nitroMaxCharges, this.nitroFill + nitroGain);
           this.nitroCharges = Math.floor(this.nitroFill);
@@ -1687,7 +1930,7 @@
           this.powerThemeColor.setHex(themeColors[pt] || 0x0284c7);
 
           if (pt === 'jetpack') {
-            this.powers.jetpack = 3.8; // Snappier flying duration
+            this.powers.jetpack = 3.8;
             this.ui.showFloatingText('🚀 SLEIGH JETPACK!', '#f97316');
           } else if (pt === 'magnet') {
             this.powers.magnet = 10;
@@ -1713,36 +1956,7 @@
           this.powerups.splice(i, 1);
         }
       }
-
-      // Weather particles
-      const wPos = this.weatherPoints.geometry.attributes.position.array;
-      for (let i = 0; i < wPos.length; i += 3) {
-        wPos[i + 1] -= dt * 4.5;
-        wPos[i + 2] += speed * dt * 0.7;
-        if (wPos[i + 1] < 0) wPos[i + 1] = 22;
-        if (wPos[i + 2] > 12) wPos[i + 2] = -70;
-      }
-      this.weatherPoints.geometry.attributes.position.needsUpdate = true;
-
-      this._updateParticles(dt);
-
-      // Camera follow & FOV warp (Higher, looking down over Chariot & Road)
-      const targetFov = this.dashTimer > 0 ? 78 : (this.powers.jetpack > 0 ? 74 : 62 + (this.act - 1) * 1.5);
-      this.camera.fov += (targetFov - this.camera.fov) * dt * 5;
-      this.camera.updateProjectionMatrix();
-
-      const camY = this.cameraMode === 0 ? 7.4 + this.playerY * 0.55 : 4.2 + this.playerY * 0.65;
-      const camZ = this.cameraMode === 0 ? 10.6 : 8.2;
-      const shakeX = this.shakeTimer > 0 ? (Math.random() - 0.5) * 0.45 : 0;
-      const shakeY = this.shakeTimer > 0 ? (Math.random() - 0.5) * 0.45 : 0;
-
-      this.camera.position.x += (this.playerRoot.position.x * 0.55 - this.camera.position.x) * Math.min(1, dt * 8) + shakeX;
-      this.camera.position.y += (camY - this.camera.position.y) * Math.min(1, dt * 8) + shakeY;
-      this.camera.position.z = camZ;
-      this.camera.lookAt(this.playerRoot.position.x * 0.35, this.playerY + 0.4, -15);
-
-      this.ui.updateHUD(this);
-      this._renderScene(now * 0.001);
+      return true;
     }
 
     _renderScene(time) {

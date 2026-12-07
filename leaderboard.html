@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Secret Standings • Santa's Christmas Run | AARBEE Structures</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body.page-scroll {
+      overflow-y: auto;
+      background: radial-gradient(circle at top, #132654 0%, #020617 72%);
+    }
+    .lb-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 18px 40px;
+      position: relative;
+    }
+    .campaign-page-wrap {
+      width: 100%;
+      max-width: 900px;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-top: 24px;
+      position: relative;
+      z-index: 2;
+    }
+    .campaign-input {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 10px 14px;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      outline: none;
+      width: 100%;
+    }
+    .campaign-input:focus {
+      border-color: #facc15;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.3);
+    }
+    .lb-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0 16px;
+      text-align: left;
+    }
+    .lb-rank-pill {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #bae6fd;
+    }
+    .lb-rank-pill.gold {
+      background: rgba(250, 204, 21, 0.18);
+      border-color: rgba(250, 204, 21, 0.55);
+      color: #fde047;
+    }
+    .lb-podium {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      align-items: end;
+      margin: 14px 0 20px;
+    }
+    .lb-podium-card {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
+      padding: 16px 12px;
+      text-align: center;
+    }
+    .lb-podium-card.rank-1 {
+      border-color: #facc15;
+      background: linear-gradient(180deg, rgba(250, 204, 21, 0.2), rgba(15, 23, 42, 0.9));
+      padding-top: 24px;
+      padding-bottom: 22px;
+    }
+    .lb-podium-card.rank-2 {
+      border-color: #cbd5e1;
+      background: linear-gradient(180deg, rgba(203, 213, 225, 0.14), rgba(15, 23, 42, 0.9));
+    }
+    .lb-podium-card.rank-3 {
+      border-color: #f97316;
+      background: linear-gradient(180deg, rgba(249, 115, 22, 0.14), rgba(15, 23, 42, 0.9));
+    }
+    .lb-podium-card.is-me {
+      box-shadow: 0 0 20px rgba(250, 204, 21, 0.35);
+    }
+    .lb-podium-medal { font-size: 30px; margin-bottom: 4px; }
+    .lb-podium-rank { font-size: 11px; color: #94a3b8; font-weight: 800; letter-spacing: 0.8px; margin-bottom: 4px; }
+    .lb-podium-name { font-size: 15px; font-weight: 900; color: #fde047; margin-bottom: 4px; word-break: break-word; }
+    .lb-podium-time { font-size: 16px; font-weight: 900; color: #4ade80; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+    .lb-podium-xp { font-size: 12.5px; color: #bae6fd; font-weight: 700; }
+    .lb-table-wrap {
+      overflow-x: auto;
+      border-radius: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      background: rgba(15, 23, 42, 0.82);
+    }
+    .lb-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      text-align: left;
+    }
+    .lb-table th,
+    .lb-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+    }
+    .lb-table th {
+      color: #7dd3fc;
+      background: rgba(2, 6, 23, 0.55);
+      font-size: 11px;
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+    }
+    .lb-table tr.is-me {
+      background: rgba(250, 204, 21, 0.16);
+      font-weight: 700;
+    }
+    .lb-table tr.is-me td {
+      color: #fef08a;
+    }
+    .lb-you-tag {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #facc15;
+      color: #0f172a;
+      font-size: 10px;
+      font-weight: 900;
+    }
+    .lb-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin: 12px 0 6px;
+      flex-wrap: wrap;
+    }
+    .lb-tab-btn {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(30, 41, 59, 0.8);
+      color: #cbd5e1;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .lb-tab-btn.active {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #7dd3fc;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.4);
+    }
+    .lb-runs-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .lb-runs-pill.one-shot {
+      background: rgba(34, 197, 94, 0.2);
+      color: #86efac;
+      border-color: rgba(74, 222, 128, 0.5);
+    }
+    .lb-diff-tag {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: #cbd5e1;
+    }
+    @media (max-width: 720px) {
+      .lb-podium { grid-template-columns: 1fr; }
+    }
+  </style>
+  <script src="js/audio.js" defer></script>
+  <script src="js/campaign.js" defer></script>
+  <script src="js/leaderboard.js" defer></script>
+</head>
+<body class="page-scroll">
+  <div class="lb-shell">
+    <canvas id="lb-snow-canvas" class="title-snow-canvas" aria-hidden="true"></canvas>
+    <div id="lb-lights-strip" class="xmas-lights-strip" aria-hidden="true"></div>
+
+    <header class="home-topbar">
+      <div class="home-brand">
+        <div class="logo-badge topbar-logo">
+          <img src="assets/aarbee-logo.png" alt="AARBEE Structures" />
+        </div>
+        <div class="home-brand-text">
+          <span class="home-brand-name" id="lb-header-title">SECRET CHRISTMAS STANDINGS</span>
+          <span class="home-brand-sub" id="lb-header-sub">Easter-Egg Access Only • Encrypted Verification</span>
+        </div>
+      </div>
+      <div class="home-nav-actions">
+        <a href="./index.html" class="nav-pill-btn" style="text-decoration:none;">🎮 Back to Game</a>
+        <button id="lb-refresh-btn" class="nav-pill-btn" type="button" style="display:none;">↻ Refresh</button>
+        <button id="lb-lock-btn" class="nav-pill-btn" type="button" style="display:none;">🔒 Lock</button>
+      </div>
+    </header>
+
+    <main class="campaign-page-wrap">
+      <div class="glass-card small-card" id="lb-gate-card" style="max-width:480px;">
+        <div class="tag-pill">🔐 SECRET STANDINGS</div>
+        <h2>ENTER SECRET <span>LEADERBOARD KEY</span></h2>
+        <p class="subtitle">You discovered the hidden leaderboard! Enter your Special Key Code and Common Password to view the shared standings.</p>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px;">
+          <input id="lb-key-input" type="text" placeholder="Special Key Code" class="campaign-input" autocomplete="off" style="text-transform:uppercase;" />
+          <input id="lb-pass-input" type="password" placeholder="Common Password" class="campaign-input" autocomplete="off" />
+        </div>
+        <div id="lb-gate-error" style="color:#fda4af;font-size:13px;min-height:20px;margin-bottom:10px;"></div>
+        <div class="btn-row">
+          <button id="lb-unlock-btn" class="btn-primary" type="button" style="padding:12px 28px;font-size:15px;">🔓 UNLOCK</button>
+          <a href="./index.html" class="btn-secondary" style="text-decoration:none;">← Game</a>
+        </div>
+      </div>
+
+      <div class="glass-card" id="lb-board-card" style="display:none;max-width:900px;">
+        <div class="tag-pill">🏆 TOP 20 CHAMPIONS</div>
+        <h2>AARBEE CHRISTMAS <span>STANDINGS</span></h2>
+        <div class="lb-tabs" role="tablist">
+          <button id="lb-tab-min" class="lb-tab-btn active" type="button" data-sort="min_runs">🎯 Minimum Runs</button>
+          <button id="lb-tab-fast" class="lb-tab-btn" type="button" data-sort="fastest">⚡ Fastest Time</button>
+        </div>
+        <div id="lb-rows" style="margin:10px 0;"></div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
