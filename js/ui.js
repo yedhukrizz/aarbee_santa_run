@@ -168,7 +168,7 @@
       // Secret Easter-egg trigger for hidden leaderboard: tap title logo 5 times within 3s or press Ctrl+Shift+L
       let eggCount = 0;
       let eggTimer = null;
-      document.getElementById('brand-easter-egg')?.addEventListener('click', () => {
+      const onEggTap = () => {
         eggCount += 1;
         clearTimeout(eggTimer);
         eggTimer = setTimeout(() => { eggCount = 0; }, 3000);
@@ -177,7 +177,8 @@
           clearTimeout(eggTimer);
           window.location.href = './leaderboard.html';
         }
-      });
+      };
+      document.getElementById('brand-easter-egg')?.addEventListener('click', onEggTap);
       window.addEventListener('keydown', (e) => {
         const activeTag = document.activeElement && document.activeElement.tagName;
         const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
@@ -393,9 +394,9 @@
     updateMute(muted) {
       const btn = document.getElementById('btn-mute');
       if (btn) btn.style.opacity = muted ? '0.45' : '1';
-      const homeIcon = document.getElementById('home-mute-icon');
+      const homeMuteBtn = document.getElementById('btn-home-mute');
+      if (homeMuteBtn) homeMuteBtn.classList.toggle('is-muted', Boolean(muted));
       const homeLabel = document.getElementById('home-mute-label');
-      if (homeIcon) homeIcon.textContent = muted ? '🔇' : '🔊';
       if (homeLabel) homeLabel.textContent = muted ? 'Muted' : 'Sound On';
     },
 

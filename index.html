@@ -30,68 +30,252 @@
     </div>
   </div>
 
-  <!-- HOME / LANDING SCREEN (Recreated in Primary 3D Glassmorphic Studio Theme) -->
+  <!-- HOME / LANDING SCREEN (Epic Layered Scene Using Transparent PNG Assets) -->
   <div id="screen-title" class="overlay title-overlay active">
+    <div class="hero-scenic-bg" aria-hidden="true">
+      <div class="hero-stripe-overlay"></div>
+
+      <!-- Moonlit Reindeer Sleigh PNG in Glowing Golden Halo -->
+      <div class="sky-moon-wrap">
+        <img src="assets/ui-assets/assets/moon_sleigh.png" alt="" class="sky-moon-img" />
+      </div>
+
+      <!-- Crisp Vector Winter Night Skyline: Alpine Ridges, Pine Forest, AARBEE Steel Tower & Crane, Snowy Girder Bridge -->
+      <svg class="hero-landscape-svg" viewBox="0 0 1440 720" preserveAspectRatio="xMidYMax slice">
+        <defs>
+          <linearGradient id="skyHorizonGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#0b2458" stop-opacity="0" />
+            <stop offset="65%" stop-color="#1e4fa3" stop-opacity="0.35" />
+            <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.3" />
+          </linearGradient>
+          <linearGradient id="mountainFar" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#1e4b96" stop-opacity="0.88" />
+            <stop offset="100%" stop-color="#0f295c" stop-opacity="0.96" />
+          </linearGradient>
+          <linearGradient id="steelBuildingWarm" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.85" />
+            <stop offset="55%" stop-color="#ea580c" stop-opacity="0.55" />
+            <stop offset="100%" stop-color="#1e293b" stop-opacity="0.95" />
+          </linearGradient>
+          <linearGradient id="craneGold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fb923c" />
+            <stop offset="100%" stop-color="#b45309" />
+          </linearGradient>
+          <linearGradient id="snowCap" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#f8fafc" />
+            <stop offset="100%" stop-color="#bfdbfe" />
+          </linearGradient>
+        </defs>
+
+        <!-- Twinkling Starfield -->
+        <g fill="#e0f2fe" opacity="0.72">
+          <circle cx="95" cy="90" r="1.5" /><circle cx="215" cy="145" r="2" /><circle cx="340" cy="75" r="1.2" />
+          <circle cx="480" cy="115" r="1.8" /><circle cx="620" cy="65" r="1.5" /><circle cx="775" cy="128" r="2" />
+          <circle cx="885" cy="82" r="1.4" /><circle cx="1180" cy="95" r="1.7" /><circle cx="1325" cy="150" r="2.1" />
+          <circle cx="145" cy="235" r="1.2" /><circle cx="545" cy="215" r="1.4" /><circle cx="1265" cy="240" r="1.5" />
+        </g>
+
+        <rect x="0" y="250" width="1440" height="470" fill="url(#skyHorizonGlow)" />
+
+        <!-- Far Alpine Mountains -->
+        <polygon points="0,590 120,440 265,530 410,415 585,540 730,455 890,550 1050,435 1230,520 1440,425 1440,720 0,720" fill="url(#mountainFar)" />
+        <!-- Mountain Snow Caps -->
+        <polygon points="410,415 362,462 405,452 448,472" fill="#dbeafe" opacity="0.55" />
+        <polygon points="1050,435 1002,475 1044,468 1090,485" fill="#dbeafe" opacity="0.45" />
+
+        <!-- Right Background: AARBEE Steel Structure & Illuminated Tower Crane -->
+        <g opacity="0.96">
+          <!-- Warm Construction Halo -->
+          <ellipse cx="1205" cy="465" rx="220" ry="185" fill="#fb923c" opacity="0.22" />
+          <!-- Tower Crane -->
+          <g stroke="url(#craneGold)" stroke-width="5" fill="none">
+            <rect x="1150" y="132" width="22" height="390" stroke-width="3.5" />
+            <path d="M1150,150 L1172,182 M1172,150 L1150,182 M1150,185 L1172,218 M1172,185 L1150,218 M1150,220 L1172,255 M1172,220 L1150,255 M1150,255 L1172,290 M1172,255 L1150,290 M1150,290 L1172,325 M1172,290 L1150,325" stroke-width="2" />
+            <!-- Jib Arm -->
+            <polygon points="1010,164 1430,96 1430,116 1010,176" stroke-width="3" fill="rgba(245,158,11,0.12)" />
+            <line x1="1161" y1="88" x2="1030" y2="164" stroke-width="2.5" />
+            <line x1="1161" y1="88" x2="1415" y2="100" stroke-width="2.5" />
+            <line x1="1062" y1="168" x2="1062" y2="275" stroke="#fcd34d" stroke-width="2" stroke-dasharray="4 3" />
+          </g>
+          <!-- Steel Building Under Construction -->
+          <rect x="1080" y="295" width="320" height="425" fill="#0b1736" stroke="#38bdf8" stroke-width="2" opacity="0.92" />
+          <rect x="1095" y="312" width="290" height="360" fill="url(#steelBuildingWarm)" opacity="0.52" />
+          <!-- Steel Lattice Grid -->
+          <g stroke="#0f172a" stroke-width="6">
+            <line x1="1155" y1="295" x2="1155" y2="720" />
+            <line x1="1235" y1="295" x2="1235" y2="720" />
+            <line x1="1315" y1="295" x2="1315" y2="720" />
+            <line x1="1080" y1="365" x2="1400" y2="365" />
+            <line x1="1080" y1="435" x2="1400" y2="435" />
+            <line x1="1080" y1="505" x2="1400" y2="505" />
+            <line x1="1080" y1="575" x2="1400" y2="575" />
+          </g>
+          <!-- Warm Amber Structural Beams & Sparks -->
+          <g fill="#fde047" opacity="0.88">
+            <rect x="1102" y="324" width="42" height="28" rx="2" /><rect x="1168" y="324" width="54" height="28" rx="2" />
+            <rect x="1248" y="324" width="52" height="28" rx="2" /><rect x="1168" y="380" width="54" height="40" rx="2" />
+            <rect x="1248" y="380" width="52" height="40" rx="2" /><rect x="1328" y="380" width="52" height="40" rx="2" />
+            <rect x="1102" y="450" width="42" height="42" rx="2" /><rect x="1248" y="450" width="52" height="42" rx="2" />
+          </g>
+          <!-- Secondary Steel Bay on Left-of-Tower -->
+          <rect x="975" y="365" width="115" height="355" fill="#102046" stroke="#60a5fa" stroke-width="1.5" />
+          <g fill="#f59e0b" opacity="0.65">
+            <rect x="992" y="385" width="32" height="24" rx="2" /><rect x="1036" y="385" width="34" height="24" rx="2" />
+            <rect x="992" y="432" width="32" height="24" rx="2" /><rect x="1036" y="432" width="34" height="24" rx="2" />
+          </g>
+        </g>
+
+        <!-- Left Pine Forest Silhouette (snow-dusted trees behind signpost) -->
+        <g fill="#0c2857">
+          <polygon points="0,680 42,275 88,680" /><polygon points="0,420 42,265 86,420" fill="#133a7a" />
+          <polygon points="56,690 108,335 162,690" /><polygon points="62,485 108,330 156,485" fill="#17448f" />
+          <polygon points="124,700 165,410 212,700" />
+          <!-- Tree Snow Tips -->
+          <polygon points="42,265 24,322 42,312 60,325" fill="#e0f2fe" opacity="0.92" />
+          <polygon points="108,330 91,382 108,374 125,384" fill="#e0f2fe" opacity="0.85" />
+        </g>
+
+        <!-- Snowy Left Hill -->
+        <path d="M0,565 Q210,515 435,585 L435,720 L0,720 Z" fill="#dbeafe" opacity="0.9" />
+        <path d="M0,585 Q210,538 435,606 L435,720 L0,720 Z" fill="#93c5fd" opacity="0.55" />
+
+        <!-- Foreground Steel Girder Bridge under Santa -->
+        <g>
+          <polygon points="0,655 620,582 630,625 0,705" fill="#1e293b" stroke="#64748b" stroke-width="2" />
+          <polygon points="0,646 622,572 624,586 0,660" fill="url(#snowCap)" />
+          <!-- Truss Crossbeams -->
+          <g stroke="#334155" stroke-width="6">
+            <line x1="55" y1="696" x2="105" y2="642" /><line x1="105" y1="642" x2="160" y2="684" />
+            <line x1="160" y1="684" x2="215" y2="629" /><line x1="215" y1="629" x2="270" y2="670" />
+            <line x1="270" y1="670" x2="325" y2="615" /><line x1="325" y1="615" x2="385" y2="655" />
+            <line x1="385" y1="655" x2="445" y2="600" /><line x1="445" y1="600" x2="505" y2="639" />
+            <line x1="505" y1="639" x2="565" y2="585" />
+          </g>
+        </g>
+      </svg>
+
+      <!-- Foreground Stacked Christmas Gifts -->
+      <div class="hero-gift-cluster" aria-hidden="true">
+        <img src="assets/ui-assets/assets/gift_purple.png" alt="" class="gift-deco gift-1" />
+        <img src="assets/ui-assets/assets/gift_red.png" alt="" class="gift-deco gift-2" />
+        <img src="assets/ui-assets/assets/gift_green.png" alt="" class="gift-deco gift-3" />
+      </div>
+    </div>
+
     <canvas id="title-snow-canvas" class="title-snow-canvas" aria-hidden="true"></canvas>
     <div class="xmas-lights-strip" id="xmas-lights-strip" aria-hidden="true"></div>
 
-    <header class="home-topbar">
-      <div class="home-brand">
-        <div class="logo-badge topbar-logo" id="brand-easter-egg" title="AARBEE Structures">
-          <img src="assets/aarbee-logo.png" alt="AARBEE Structures" />
+    <div class="start-shell">
+      <header class="home-topbar">
+        <div class="home-brand">
+          <div class="topbar-logo" id="brand-easter-egg" title="AARBEE Structures">
+            <img src="assets/ui-assets/assets/logo_aarbee_tagline_small.png" alt="AARBEE Structures" />
+          </div>
+          <div class="topbar-divider"></div>
+          <div class="home-brand-title">
+            <img src="assets/ui-assets/assets/santa_head_icon.png" alt="" class="topbar-santa-icon" />
+            <img src="assets/ui-assets/assets/text_header_title.png" alt="SANTA'S CHRISTMAS RUN" class="topbar-title-img" />
+          </div>
         </div>
-        <div class="home-brand-text">
-          <span class="home-brand-name">SANTA'S CHRISTMAS RUN</span>
-          <span class="home-brand-sub">The Journey to AARBEE Structures</span>
+        <div class="home-nav-actions">
+          <button id="btn-home-howto" class="nav-pill-btn" type="button" title="Instructions &amp; Controls">
+            <img src="assets/ui-assets/assets/icon_controller.png" alt="" class="nav-btn-icon" />
+            <span>Controls</span>
+          </button>
+          <button id="btn-home-mute" class="nav-pill-btn" type="button" title="Toggle Sound (M)">
+            <img src="assets/ui-assets/assets/icon_speaker.png" alt="" class="nav-btn-icon" />
+            <span id="home-mute-label">Sound On</span>
+          </button>
+          <button id="btn-home-settings" class="nav-pill-btn" type="button" title="Audio &amp; Display Settings">
+            <img src="assets/ui-assets/assets/icon_gear.png" alt="" class="nav-btn-icon" />
+            <span>Settings</span>
+          </button>
         </div>
-      </div>
-      <div class="home-nav-actions">
-        <button id="btn-home-howto" class="nav-pill-btn" type="button" title="Instructions &amp; Controls">
-          <span>?</span> Controls
-        </button>
-        <button id="btn-home-mute" class="nav-pill-btn" type="button" title="Toggle Sound (M)">
-          <span id="home-mute-icon">🔊</span> <span id="home-mute-label">Sound On</span>
-        </button>
-        <button id="btn-home-settings" class="nav-pill-btn" type="button" title="Audio &amp; Display Settings">
-          <span>⚙️</span> Settings
-        </button>
-      </div>
-    </header>
+      </header>
 
-    <div class="home-hero-stage">
-      <div class="glass-card title-card">
-        <h1>SANTA'S <span>CHRISTMAS RUN</span></h1>
-        <p class="subtitle home-lead">
-          Pilot Santa's Royal Reindeer Chariot through 4 festive worlds, master Steel Detailing challenges,
-          and defeat <strong>The Steel Guardian</strong> to reach <strong>AARBEE Structures HQ</strong>!
-        </p>
+      <div class="start-hero-grid">
+        <!-- Left Column: Wooden Signpost + Running Sunglasses Santa Transparent PNG -->
+        <div class="hero-santa-col" aria-hidden="true">
+          <img src="assets/ui-assets/assets/sign_help_santa.png" alt="Help Santa build a Steel Wonderland!" class="sign-hero-img" />
+          <img src="assets/ui-assets/assets/santa_character.png" alt="" class="santa-hero-img" />
+        </div>
 
-        <div class="home-meta-row">
-          <div class="name-input-row">
+        <!-- Center Column: AARBEE Tagline Logo, 3D Snowy Christmas Title PNG, Pilot Input, Play Button PNG -->
+        <div class="hero-center-col">
+          <img src="assets/ui-assets/assets/logo_aarbee_tagline.png" alt="AARBEE — Innovative. Professional. Reliable." class="hero-aarbee-logo" />
+          <img src="assets/ui-assets/assets/title_logo_santas_christmas_run.png" alt="SANTA'S CHRISTMAS RUN — The Journey to Aarbee Structures!" class="hero-main-title-img" />
+
+          <div class="ref-pilot-wrap">
             <label for="player-name-input">PILOT</label>
             <input id="player-name-input" type="text" maxlength="20" placeholder="Enter Pilot Name" />
           </div>
-          <div class="highscore-box">BEST SCORE <strong id="title-highscore">0</strong></div>
-        </div>
 
-        <div class="difficulty-row" role="group" aria-label="Select Difficulty">
-          <button class="diff-btn" data-diff="easy" type="button">EASY</button>
-          <button class="diff-btn active" data-diff="normal" type="button">NORMAL</button>
-          <button class="diff-btn" data-diff="hardcore" type="button">HARDCORE</button>
-          <button class="diff-btn legend-btn" data-diff="legend" type="button">LEGEND</button>
-        </div>
-        <div id="diff-perk-hint" class="diff-perk-hint">3 Hearts • Classic Speed • 10s Quiz Timer</div>
-
-        <div class="title-actions">
           <button id="btn-start" class="btn-play-img" type="button" aria-label="Play Now">
-            <img src="assets/play-now-btn.png" alt="PLAY NOW" />
+            <img src="assets/ui-assets/assets/btn_play_now.png" alt="PLAY NOW" />
           </button>
         </div>
+
+        <!-- Right Column: Choose Your Challenge Selector Card with Authentic Badges & Gifts -->
+        <aside class="ref-challenge-panel" role="group" aria-label="Choose Your Challenge">
+          <img src="assets/ui-assets/assets/ribbon_choose_your_challenge.png" alt="Choose Your Challenge" class="challenge-ribbon-img" />
+          <div class="ref-challenge-list">
+            <button class="diff-btn ref-diff-card" data-diff="easy" type="button">
+              <img src="assets/ui-assets/assets/icon_selector_arrow.png" alt="" class="ref-diff-arrow-img" />
+              <img src="assets/ui-assets/assets/badge_star_green.png" alt="" class="ref-diff-badge-img" />
+              <span class="ref-diff-copy">
+                <strong>EASY</strong>
+                <small>A Smooth Start</small>
+              </span>
+              <img src="assets/ui-assets/assets/gift_green.png" alt="" class="ref-diff-gift-img" />
+            </button>
+            <button class="diff-btn ref-diff-card active" data-diff="normal" type="button">
+              <img src="assets/ui-assets/assets/icon_selector_arrow.png" alt="" class="ref-diff-arrow-img" />
+              <img src="assets/ui-assets/assets/badge_star_gold.png" alt="" class="ref-diff-badge-img" />
+              <span class="ref-diff-copy">
+                <strong>NORMAL</strong>
+                <small>The Real Challenge</small>
+              </span>
+              <img src="assets/ui-assets/assets/gift_red.png" alt="" class="ref-diff-gift-img" />
+            </button>
+            <button class="diff-btn ref-diff-card" data-diff="hardcore" type="button">
+              <img src="assets/ui-assets/assets/icon_selector_arrow.png" alt="" class="ref-diff-arrow-img" />
+              <img src="assets/ui-assets/assets/badge_crown_purple.png" alt="" class="ref-diff-badge-img" />
+              <span class="ref-diff-copy">
+                <strong>HARDCORE</strong>
+                <small>For the Brave</small>
+              </span>
+              <img src="assets/ui-assets/assets/gift_purple.png" alt="" class="ref-diff-gift-img" />
+            </button>
+            <button class="diff-btn ref-diff-card legend-btn" data-diff="legend" type="button">
+              <img src="assets/ui-assets/assets/icon_selector_arrow.png" alt="" class="ref-diff-arrow-img" />
+              <span class="ref-diff-icon icon-legend">🛡️</span>
+              <span class="ref-diff-copy">
+                <strong>LEGEND</strong>
+                <small>Shield + 2.5× Score</small>
+              </span>
+              <img src="assets/ui-assets/assets/icon_trophy.png" alt="" class="ref-diff-gift-img" />
+            </button>
+          </div>
+        </aside>
       </div>
 
-      <div class="santa-hero-wrap" aria-hidden="true">
-        <img src="assets/santa-hero.png" alt="" class="santa-hero-img" />
-      </div>
+      <footer class="start-bottom-row">
+        <div class="ref-bottom-bar">
+          <div class="ref-score-side">
+            <img src="assets/ui-assets/assets/icon_trophy.png" alt="" class="bottom-bar-icon" />
+            <div class="ref-score-text">
+              <span>BEST SCORE</span>
+              <strong id="title-highscore">0</strong>
+            </div>
+          </div>
+          <div class="ref-bar-divider"></div>
+          <div class="ref-perk-side">
+            <img src="assets/ui-assets/assets/icon_heart.png" alt="" class="bottom-bar-icon heart-icon" />
+            <span id="diff-perk-hint">3 Hearts • Classic Speed • 10s Quiz Timer</span>
+          </div>
+        </div>
+        <img src="assets/ui-assets/assets/text_tagline_run_collect.png" alt="Run.. Collect.. Overcome.. Spread the Christmas Joy!" class="bottom-tagline-img" />
+      </footer>
     </div>
   </div>
 
