@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AARBEE Structures • Santa's 3-Minute Run</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="vendor/three.min.js" defer></script>
+  <script src="js/audio.js" defer></script>
+  <script src="js/textures.js" defer></script>
+  <script src="js/entities.js" defer></script>
+  <script src="js/quiz.js" defer></script>
+  <script src="js/postprocess.js" defer></script>
+  <script src="js/game.js" defer></script>
+  <script src="js/ui.js" defer></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- CINEMATIC LETTERBOXING & CAPTIONS -->
+  <div id="cinema-bars" class="cinema-bars">
+    <div class="cinema-bar top"></div>
+    <div class="cinema-bar bottom">
+      <div id="cinema-caption" class="cinema-caption"></div>
+    </div>
+  </div>
+
+  <!-- TITLE SCREEN (Minimal, Studio-Grade) -->
+  <div id="screen-title" class="overlay active">
+    <div class="glass-card title-card">
+      <div class="logo-badge">
+        <img src="assets/aarbee-logo.png" alt="AARBEE Structures" />
+      </div>
+      <h1>SANTA'S RUN TO <span>AARBEE HQ</span></h1>
+
+      <div class="name-input-row">
+        <input id="player-name-input" type="text" maxlength="20" placeholder="Enter Pilot Name" />
+      </div>
+
+      <div class="difficulty-row">
+        <button class="diff-btn" data-diff="easy">EASY</button>
+        <button class="diff-btn active" data-diff="normal">NORMAL</button>
+        <button class="diff-btn" data-diff="hardcore">HARDCORE</button>
+        <button class="diff-btn legend-btn" data-diff="legend">LEGEND</button>
+      </div>
+
+      <div class="title-actions">
+        <button id="btn-start" class="btn-primary">START 3:00 RUN</button>
+        <div class="highscore-box">BEST <strong id="title-highscore">0</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE HUD -->
+  <div id="screen-hud" class="hud-layer">
+    <div class="hud-top">
+      <div class="hud-left glass-pill">
+        <div class="stat-block">
+          <span class="stat-label">SCORE</span>
+          <span id="hud-score" class="stat-val">0</span>
+        </div>
+        <div class="stat-block">
+          <span class="stat-label">COMBO</span>
+          <span id="hud-combo" class="stat-val combo-val">x1</span>
+        </div>
+        <div class="stat-block">
+          <span class="stat-label">GIFTS</span>
+          <span id="hud-gifts" class="stat-val">0 / 1062</span>
+        </div>
+        <div class="stat-block">
+          <span class="stat-label">LIVES</span>
+          <span id="hud-lives" class="stat-val lives-row"></span>
+        </div>
+      </div>
+
+      <div class="hud-center glass-pill">
+        <div class="timer-row">
+          <span id="hud-act-label" class="act-tag">ACT 1 / 4</span>
+          <span class="time-wrap">TIME <span id="hud-timer" class="timer-val">0:00</span></span>
+          <span class="hq-tag">AARBEE HQ</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill"></div>
+          <div id="progress-santa" class="progress-santa">
+            <svg viewBox="0 0 24 24" class="icon-3d"><defs><linearGradient id="gS" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f87171"/><stop offset="100%" stop-color="#b91c1c"/></linearGradient></defs><circle cx="12" cy="12" r="10" fill="url(#gS)" stroke="#fde047" stroke-width="2"/><path d="M7 14c1.5 2 8.5 2 10 0" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+          </div>
+          <div class="act-tick" style="left: 25%"></div>
+          <div class="act-tick" style="left: 50%"></div>
+          <div class="act-tick" style="left: 75%"></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-gfx" class="icon-btn icon-3d-btn" title="Post-FX (G)">
+          <svg viewBox="0 0 24 24"><defs><linearGradient id="gFx" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f97316"/></linearGradient></defs><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z" fill="url(#gFx)"/></svg>
+        </button>
+        <button id="btn-cam" class="icon-btn icon-3d-btn" title="Camera (C)">
+          <svg viewBox="0 0 24 24"><defs><linearGradient id="gCam" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs><rect x="3" y="7" width="13" height="10" rx="2.5" fill="url(#gCam)"/><polygon points="17,10 22,7 22,17 17,14" fill="#38bdf8"/></svg>
+        </button>
+        <button id="btn-mute" class="icon-btn icon-3d-btn" title="Audio (M)">
+          <svg viewBox="0 0 24 24"><defs><linearGradient id="gAud" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#15803d"/></linearGradient></defs><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" fill="url(#gAud)"/><path d="M17 8.5a5 5 0 010 7" stroke="#86efac" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        </button>
+        <button id="btn-pause" class="icon-btn icon-3d-btn" title="Pause (P)">
+          <svg viewBox="0 0 24 24"><defs><linearGradient id="gPau" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><rect x="6" y="5" width="4.5" height="14" rx="1.5" fill="url(#gPau)"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.5" fill="url(#gPau)"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="act-banner" class="act-banner">ACT I • ALPINE VILLAGE</div>
+    <div id="floating-popups" class="floating-popups"></div>
+    <div id="powerups-active" class="powerups-active"></div>
+    <button id="btn-nitro" class="nitro-btn" title="3-Stage Nitro Boost (E)">
+      <span id="nitro-label" class="nitro-label">NITRO (E) • 3/3</span>
+      <span class="nitro-stages">
+        <span id="nitro-s1" class="nitro-seg"></span>
+        <span id="nitro-s2" class="nitro-seg"></span>
+        <span id="nitro-s3" class="nitro-seg"></span>
+      </span>
+    </button>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div id="screen-pause" class="overlay">
+    <div class="glass-card small-card">
+      <h2>PAUSED</h2>
+      <div class="btn-row">
+        <button id="btn-resume" class="btn-primary">RESUME</button>
+        <button id="btn-restart-pause" class="btn-secondary">RESTART</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEEL DETAILING SLOW-MO QUIZ OVERLAY -->
+  <div id="screen-quiz" class="overlay quiz-overlay">
+    <div class="glass-card quiz-card">
+      <div class="quiz-header">
+        <span class="quiz-badge">STEEL DETAILING CHALLENGE</span>
+        <span id="quiz-timer-text" class="quiz-timer">10.0s</span>
+      </div>
+      <div class="quiz-timer-bar">
+        <div id="quiz-timer-fill" class="quiz-timer-fill"></div>
+      </div>
+      <h2 id="quiz-question" class="quiz-question">Question text</h2>
+      <div id="quiz-options" class="quiz-options"></div>
+    </div>
+  </div>
+
+  <!-- END / VICTORY OVERLAY -->
+  <canvas id="confetti-canvas" class="confetti-canvas"></canvas>
+  <div id="screen-end" class="overlay">
+    <div class="glass-card end-card">
+      <div class="logo-badge small">
+        <img src="assets/aarbee-logo.png" alt="AARBEE Structures" />
+      </div>
+      <div id="end-stars" class="end-stars"></div>
+      <h2 id="end-title">WELCOME TO AARBEE STRUCTURES HQ!</h2>
+      <p id="end-subtitle" class="subtitle"></p>
+      <div id="santa-thanks" class="santa-thanks-box"></div>
+
+      <div class="end-stats-grid">
+        <div class="end-stat"><span>SCORE</span><strong id="end-score">0</strong></div>
+        <div class="end-stat"><span>TIME</span><strong id="end-time">3:00</strong></div>
+        <div class="end-stat"><span>BEST</span><strong id="end-high">0</strong></div>
+        <div class="end-stat"><span>GIFTS</span><strong id="end-gifts">0</strong></div>
+        <div class="end-stat"><span>MONSTERS</span><strong id="end-enemies">0</strong></div>
+        <div class="end-stat"><span>MAX COMBO</span><strong id="end-combo">x1</strong></div>
+        <div class="end-stat purple-stat"><span>PURPLE BOOKS</span><strong id="end-purple-books">0</strong></div>
+        <div class="end-stat purple-stat"><span>STEEL ANSWERS</span><strong id="end-purple-answers">0 / 0</strong></div>
+      </div>
+
+      <button id="btn-retry" class="btn-primary">PLAY AGAIN</button>
+    </div>
+  </div>
+</body>
+</html>
