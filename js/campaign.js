@@ -1,4 +1,4 @@
-// Aarbee Structures Campaign API Client (Supabase) & Encrypted Hidden Leaderboard Gate
+// Aarbee Structures Campaign API Client (Supabase) — Real Sessions, Shift Expiry, Offline Queue & Server Auth
 (function (global) {
   const SUPABASE_CONFIG = {
     url: 'https://wkjckuetesuklxilwmgx.supabase.co',
@@ -6,18 +6,110 @@
     requestTimeoutMs: 12000,
   };
 
-  const PLAYER_ID_KEY = 'aarbbee_player_id_v1';
+  const EMPLOYEE_KEY = 'aarbbee_employee_v1';
+  const LEGACY_PID_KEY = 'aarbbee_player_id_v1';
+  const LEGACY_NAME_KEY = 'aarbbee_player_name';
+  const DEVICE_TAG_KEY = 'aarbbee_device_tag_v1';
+  const PENDING_RUNS_KEY = 'aarbbee_pending_runs_v1';
+  const LB_TOKEN_KEY = 'aarbbee_lb_token_v1';
+  const ADMIN_TOKEN_KEY = 'aarbbee_admin_token_v1';
 
-  function getOrCreatePlayerId() {
+  const EMP_ID_REGEX = /^\d{4}$/;
+
+  function isValidEmployeeId(id) {
+    return EMP_ID_REGEX.test(String(id || '').trim());
+  }
+
+  function randomHex(len = 8) {
     try {
-      let id = localStorage.getItem(PLAYER_ID_KEY);
-      if (!id) {
-        id = 'PLY-' + Math.random().toString(36).slice(2, 10).toUpperCase();
-        localStorage.setItem(PLAYER_ID_KEY, id);
+      if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+        const bytes = new Uint8Array(Math.ceil(len / 2));
+        crypto.getRandomValues(bytes);
+        return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, len).toUpperCase();
       }
-      return id;
     } catch {
-      return 'PLY-' + Math.random().toString(36).slice(2, 10).toUpperCase();
+      // fallback
+    }
+    return Math.random().toString(36).slice(2, 2 + len).toUpperCase();
+  }
+
+  function getDeviceTag() {
+    try {
+      let tag = localStorage.getItem(DEVICE_TAG_KEY);
+      if (!tag) {
+        tag = `DEV-${randomHex(8)}`;
+        localStorage.setItem(DEVICE_TAG_KEY, tag);
+      }
+      return tag;
+    } catch {
+      return `DEV-${randomHex(8)}`;
+    }
+  }
+
+  // Shift boundaries: 01:30 AM and 03:30 PM (15:30)
+  function computeNextShiftClearTs(nowMs = Date.now()) {
+    const d = new Date(nowMs);
+    const candidates = [
+      new Date(d.getFullYear(), d.getMonth(), d.getDate(), 1, 30, 0, 0).getTime(),
+      new Date(d.getFullYear(), d.getMonth(), d.getDate(), 15, 30, 0, 0).getTime(),
+      new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1, 1, 30, 0, 0).getTime(),
+    ];
+    for (const ts of candidates) {
+      if (ts > nowMs) return ts;
+    }
+    return nowMs + 8 * 3600 * 1000;
+  }
+
+  function getRememberedPlayer() {
+    try {
+      const raw = localStorage.getItem(EMPLOYEE_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || !isValidEmployeeId(data.playerId)) {
+        clearRememberedPlayer();
+        return null;
+      }
+      const now = Date.now();
+      // Expire at 01:30 / 15:30 boundary OR if PC clock jumped backwards before loginAt
+      if (!data.expiresAt || now >= Number(data.expiresAt) || (data.loginAt && now < Number(data.loginAt) - 60000)) {
+        clearRememberedPlayer();
+        return null;
+      }
+      return data;
+    } catch {
+      clearRememberedPlayer();
+      return null;
+    }
+  }
+
+  function saveRememberedPlayer({ playerId, nickname, attempts = 0 }) {
+    const cleanId = String(playerId || '').trim();
+    if (!isValidEmployeeId(cleanId)) return null;
+    const now = Date.now();
+    const record = {
+      playerId: cleanId,
+      nickname: String(nickname || '').trim().slice(0, 28),
+      attempts: Number(attempts || 0),
+      loginAt: now,
+      expiresAt: computeNextShiftClearTs(now),
+    };
+    try {
+      localStorage.setItem(EMPLOYEE_KEY, JSON.stringify(record));
+      localStorage.removeItem(LEGACY_PID_KEY);
+      localStorage.removeItem(LEGACY_NAME_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    return record;
+  }
+
+  function clearRememberedPlayer() {
+    try {
+      localStorage.removeItem(EMPLOYEE_KEY);
+      localStorage.removeItem(LEGACY_PID_KEY);
+      localStorage.removeItem(LEGACY_NAME_KEY);
+    } catch {
+      // ignore
     }
   }
 
@@ -76,55 +168,191 @@
         return {
           ok: false,
           status: res.status,
+          offline: res.status >= 500,
           error: (data && (data.message || data.error || data.hint)) || `Backend error (${res.status})`,
         };
       }
       return data || { ok: true };
     } catch (err) {
+      const timedOut = Boolean(err && err.name === 'AbortError');
       return {
         ok: false,
         offline: true,
-        error: err && err.name === 'AbortError' ? 'Backend request timed out.' : 'Unable to reach Supabase backend.',
+        timedOut,
+        error: timedOut ? 'Request timed out. Check your internet connection.' : 'Unable to reach server. Check your internet connection.',
       };
     } finally {
       clearTimeout(timer);
     }
   }
 
+  // Pending completed runs queue (save to device first, send second, retry until confirmed)
+  function readPendingRuns() {
+    try {
+      const raw = localStorage.getItem(PENDING_RUNS_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writePendingRuns(list) {
+    try {
+      localStorage.setItem(PENDING_RUNS_KEY, JSON.stringify(list));
+    } catch {
+      // ignore
+    }
+  }
+
+  function savePendingRun(payload) {
+    if (!payload || !payload.sessionId) return;
+    const list = readPendingRuns().filter((r) => r && r.sessionId !== payload.sessionId);
+    list.push({ ...payload, savedAt: Date.now() });
+    writePendingRuns(list);
+  }
+
+  function removePendingRun(sessionId) {
+    if (!sessionId) return;
+    const list = readPendingRuns().filter((r) => r && r.sessionId !== sessionId);
+    writePendingRuns(list);
+  }
+
+  async function sendCompletedRunPayload(payload) {
+    const res = await callRpc('submit_completed_run', {
+      p_session_id: payload.sessionId,
+      p_player_id: payload.playerId,
+      p_nickname: payload.nickname || '',
+      p_total_time_ms: Math.max(1000, Math.round(payload.totalTimeMs || 0)),
+      p_xp: Math.max(0, Math.round(payload.xp || 0)),
+      p_difficulty: payload.difficulty || 'normal',
+      p_gifts_collected: Math.max(0, Math.round(payload.giftsCollected || 0)),
+      p_blueprints_collected: Math.max(0, Math.round(payload.blueprintsCollected || 0)),
+      p_boss_defeated: Boolean(payload.bossDefeated),
+      p_acts_completed: Math.round(payload.actsCompleted || 4),
+      p_device_tag: payload.deviceTag || getDeviceTag(),
+    });
+
+    if (res && res.ok) {
+      removePendingRun(payload.sessionId);
+      return {
+        ok: true,
+        saved: true,
+        rank: res.rank || null,
+        totalPlayers: res.total_players || null,
+        attemptsToComplete: res.attempts_to_complete || 1,
+        totalAttempts: res.total_attempts || 1,
+        isNewBest: Boolean(res.is_new_best),
+      };
+    }
+
+    if (res && res.already_submitted) {
+      removePendingRun(payload.sessionId);
+      const myRankRes = await CampaignAPI.getMyRank(payload.playerId);
+      const entry = myRankRes && myRankRes.ok ? myRankRes.entry : null;
+      return {
+        ok: true,
+        saved: true,
+        alreadySubmitted: true,
+        rank: entry ? entry.rank : null,
+        totalPlayers: myRankRes ? myRankRes.totalPlayers : null,
+        attemptsToComplete: entry ? entry.attemptsToComplete : 1,
+        totalAttempts: entry ? entry.totalAttempts : 1,
+      };
+    }
+
+    if (res && !res.offline && !res.unconfigured) {
+      // Permanent server validation rejection (e.g., invalid session, outside hours after cutoff)
+      if (res.code !== 'OUTSIDE_HOURS') {
+        removePendingRun(payload.sessionId);
+      }
+      return {
+        ok: false,
+        permanent: res.code !== 'OUTSIDE_HOURS',
+        pending: res.code === 'OUTSIDE_HOURS',
+        error: res.error || 'Could not record completion.',
+      };
+    }
+
+    return {
+      ok: false,
+      pending: true,
+      offline: true,
+      error: (res && res.error) || 'Saved on this device. Waiting for network to confirm...',
+    };
+  }
+
+  let _flushing = false;
+
   const CampaignAPI = {
-    getOrCreatePlayerId,
+    isValidEmployeeId,
+    getDeviceTag,
+    getRememberedPlayer,
+    saveRememberedPlayer,
+    clearRememberedPlayer,
+    computeNextShiftClearTs,
     formatMs,
     isConfigured: isBackendConfigured,
 
+    async getGameStatus() {
+      return callRpc('get_game_status', {});
+    },
+
+    async lookupPlayer(playerId) {
+      const cleanId = String(playerId || '').trim();
+      if (!isValidEmployeeId(cleanId)) {
+        return { ok: false, code: 'INVALID_ID', error: 'Employee ID must be exactly 4 digits (e.g. 1042).' };
+      }
+      return callRpc('lookup_player', {
+        p_player_id: cleanId,
+        p_device_tag: getDeviceTag(),
+      });
+    },
+
     async startSession({ playerId, nickname, difficulty = 'normal' }) {
+      const cleanId = String(playerId || '').trim();
+      if (!isValidEmployeeId(cleanId)) {
+        return { ok: false, code: 'INVALID_ID', error: 'Employee ID must be exactly 4 digits.' };
+      }
       const res = await callRpc('start_run_session', {
-        p_player_id: playerId,
-        p_nickname: nickname || 'Hero',
+        p_player_id: cleanId,
+        p_nickname: nickname || '',
         p_difficulty: difficulty || 'normal',
+        p_device_tag: getDeviceTag(),
       });
       if (!res || !res.ok || !res.session_id) {
         return {
-          ok: true,
-          localOnly: true,
-          sessionId: `LOCAL-${Date.now().toString(36).toUpperCase()}`,
-          attemptNumber: null,
+          ok: false,
+          offline: Boolean(res && res.offline),
+          code: res?.code || null,
+          error: res?.error || 'Could not start game session with server.',
         };
       }
       return {
         ok: true,
-        localOnly: false,
         sessionId: res.session_id,
-        attemptNumber: res.attempt_number || 1,
+        attemptNumber: res.attempt_number || 0,
+        startedAt: res.started_at || null,
       };
     },
 
+    async reportAct1Complete({ sessionId, playerId }) {
+      if (!sessionId || !isValidEmployeeId(playerId)) {
+        return { ok: false, error: 'Missing session or Employee ID.' };
+      }
+      return callRpc('report_act1_complete', {
+        p_session_id: sessionId,
+        p_player_id: String(playerId).trim(),
+      });
+    },
+
     async failSession({ sessionId, playerId, actReached = 1, xp = 0 }) {
-      if (!sessionId || String(sessionId).startsWith('LOCAL')) {
-        return { ok: true, localOnly: true };
+      if (!sessionId || !isValidEmployeeId(playerId)) {
+        return { ok: false };
       }
       return callRpc('fail_run_session', {
         p_session_id: sessionId,
-        p_player_id: playerId,
+        p_player_id: String(playerId).trim(),
         p_act_reached: actReached,
         p_xp: Math.round(xp || 0),
       });
@@ -142,169 +370,217 @@
       bossDefeated = true,
       actsCompleted = 4,
     }) {
-      if (!sessionId || String(sessionId).startsWith('LOCAL')) {
-        return { ok: true, localOnly: true, rank: null };
-      }
-      const res = await callRpc('submit_completed_run', {
-        p_session_id: sessionId,
-        p_player_id: playerId,
-        p_nickname: nickname || 'Hero',
-        p_total_time_ms: Math.max(1000, Math.round(totalTimeMs || 0)),
-        p_xp: Math.max(0, Math.round(xp || 0)),
-        p_difficulty: difficulty || 'normal',
-        p_gifts_collected: Math.max(0, Math.round(giftsCollected || 0)),
-        p_blueprints_collected: Math.max(0, Math.round(blueprintsCollected || 0)),
-        p_boss_defeated: Boolean(bossDefeated),
-        p_acts_completed: Math.round(actsCompleted || 4),
-      });
-      if (!res || !res.ok) {
-        return { ok: false, error: res?.error || 'Could not record completion.' };
-      }
-      return {
-        ok: true,
-        rank: res.rank || null,
-        totalPlayers: res.total_players || null,
-        attemptsToComplete: res.attempts_to_complete || 1,
-        totalAttempts: res.total_attempts || 1,
-        isNewBest: Boolean(res.is_new_best),
+      const payload = {
+        sessionId,
+        playerId: String(playerId || '').trim(),
+        nickname: nickname || '',
+        totalTimeMs,
+        xp,
+        difficulty,
+        giftsCollected,
+        blueprintsCollected,
+        bossDefeated,
+        actsCompleted,
+        deviceTag: getDeviceTag(),
       };
+      // 1. Save on device FIRST
+      savePendingRun(payload);
+      // 2. Send to server
+      return sendCompletedRunPayload(payload);
     },
 
-    async getLeaderboard(limit = 20, sort = 'min_runs') {
-      return callRpc('get_leaderboard', {
+    getPendingRunsCount() {
+      return readPendingRuns().length;
+    },
+
+    async flushPendingSubmissions() {
+      if (_flushing) return [];
+      const queue = readPendingRuns();
+      if (queue.length === 0) return [];
+      _flushing = true;
+      const results = [];
+      try {
+        for (const item of queue) {
+          const r = await sendCompletedRunPayload(item);
+          results.push({ sessionId: item.sessionId, result: r });
+        }
+      } finally {
+        _flushing = false;
+      }
+      return results;
+    },
+
+    async getMyRank(playerId) {
+      const cleanId = String(playerId || '').trim();
+      if (!isValidEmployeeId(cleanId)) {
+        return { ok: false, error: 'Enter a valid 4-digit Employee ID.' };
+      }
+      return callRpc('get_my_rank', { p_player_id: cleanId });
+    },
+
+    async getLeaderboard({ limit = 25, offset = 0, sort = 'min_runs', search = '', playerId = null } = {}) {
+      const token = LeaderboardAuth.getToken();
+      if (!token) {
+        return { ok: false, unauthorized: true, error: 'Please unlock the leaderboard first.' };
+      }
+      const res = await callRpc('get_leaderboard', {
+        p_lb_token: token,
         p_limit: limit,
+        p_offset: offset,
         p_sort: sort === 'fastest' ? 'fastest' : 'min_runs',
+        p_search: search || '',
+        p_player_id: isValidEmployeeId(playerId) ? String(playerId).trim() : null,
       });
+      if (res && res.unauthorized) {
+        LeaderboardAuth.lock();
+      }
+      return res;
     },
   };
 
-  // Encrypted Dual-Credential Gate for the Hidden Easter-Egg Leaderboard
-  const LB_SESSION_KEY = 'ssh_lb_unlocked_v1';
-  const KEY_SALT = 'rb-xmas-key-v1:';
-  const PASS_SALT = 'rb-xmas-pwd-v1:';
-  const KEY_HASH = '918a76b3c9c30d9c916327e6cdb575584cccfb4693d337a7a0153b1f092286ad';
-  const PASS_HASH = '95d23f9c8b5a55b1cbc35921950998b11cfe46df7dd4d54cecf5d7adab189fc4';
-
-  function pureSha256Hex(asciiStr) {
-    const bytes = new TextEncoder().encode(asciiStr);
-    const K = [
-      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-    ];
-    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-    const bitLen = bytes.length * 8;
-    const padLen = ((bytes.length + 9 + 63) >> 6) << 6;
-    const buf = new Uint8Array(padLen);
-    buf.set(bytes);
-    buf[bytes.length] = 0x80;
-    const view = new DataView(buf.buffer);
-    view.setUint32(padLen - 4, bitLen >>> 0, false);
-    view.setUint32(padLen - 8, Math.floor(bitLen / 0x100000000), false);
-
-    const w = new Int32Array(64);
-    const rotr = (n, x) => (x >>> n) | (x << (32 - n));
-
-    for (let off = 0; off < padLen; off += 64) {
-      for (let i = 0; i < 16; i++) w[i] = view.getInt32(off + i * 4, false);
-      for (let i = 16; i < 64; i++) {
-        const s0 = rotr(7, w[i - 15]) ^ rotr(18, w[i - 15]) ^ (w[i - 15] >>> 3);
-        const s1 = rotr(17, w[i - 2]) ^ rotr(19, w[i - 2]) ^ (w[i - 2] >>> 10);
-        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
-      }
-      let [a, b, c, d, e, f, g, h] = H;
-      for (let i = 0; i < 64; i++) {
-        const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
-        const ch = (e & f) ^ (~e & g);
-        const t1 = (h + S1 + ch + K[i] + w[i]) | 0;
-        const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
-        const maj = (a & b) ^ (a & c) ^ (b & c);
-        const t2 = (S0 + maj) | 0;
-        h = g;
-        g = f;
-        f = e;
-        e = (d + t1) | 0;
-        d = c;
-        c = b;
-        b = a;
-        a = (t1 + t2) | 0;
-      }
-      H[0] = (H[0] + a) | 0;
-      H[1] = (H[1] + b) | 0;
-      H[2] = (H[2] + c) | 0;
-      H[3] = (H[3] + d) | 0;
-      H[4] = (H[4] + e) | 0;
-      H[5] = (H[5] + f) | 0;
-      H[6] = (H[6] + g) | 0;
-      H[7] = (H[7] + h) | 0;
-    }
-    return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
-  }
-
-  async function sha256Hex(str) {
-    if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
-      const data = new TextEncoder().encode(str);
-      const digest = await crypto.subtle.digest('SHA-256', data);
-      return Array.from(new Uint8Array(digest))
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-    }
-    return pureSha256Hex(str);
-  }
-
-  function constantTimeHexEqual(a, b) {
-    if (a.length !== b.length) return false;
-    let diff = 0;
-    for (let i = 0; i < a.length; i++) {
-      diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-    }
-    return diff === 0;
-  }
-
+  // Server-Verified Leaderboard Access (No passwords or hashes stored in JS!)
   const LeaderboardAuth = {
     async verify(keyCode, password) {
       const cleanKey = String(keyCode || '').trim().toUpperCase();
       const cleanPass = String(password || '').trim();
       if (!cleanKey || !cleanPass) {
-        return { ok: false, error: 'Please enter both the special key code and the common password.' };
+        return { ok: false, error: 'Please enter both the special key code and password.' };
       }
-      const [keyDigest, passDigest] = await Promise.all([
-        sha256Hex(`${KEY_SALT}${cleanKey}`),
-        sha256Hex(`${PASS_SALT}${cleanPass}`),
-      ]);
-      if (!constantTimeHexEqual(keyDigest, KEY_HASH) || !constantTimeHexEqual(passDigest, PASS_HASH)) {
-        return { ok: false, error: 'Invalid special key code or password.' };
+      const res = await callRpc('verify_leaderboard_access', {
+        p_key: cleanKey,
+        p_password: cleanPass,
+      });
+      if (!res || !res.ok || !res.token) {
+        return {
+          ok: false,
+          locked: Boolean(res && res.locked),
+          retryAfterSec: res?.retry_after_sec || 0,
+          error: res?.error || 'Invalid special key code or password.',
+        };
       }
       try {
-        sessionStorage.setItem(LB_SESSION_KEY, '1');
+        sessionStorage.setItem(LB_TOKEN_KEY, res.token);
       } catch {
         // ignore
       }
       return { ok: true };
     },
 
-    isUnlocked() {
+    getToken() {
       try {
-        return sessionStorage.getItem(LB_SESSION_KEY) === '1';
+        return sessionStorage.getItem(LB_TOKEN_KEY) || '';
       } catch {
-        return false;
+        return '';
       }
+    },
+
+    isUnlocked() {
+      return Boolean(this.getToken());
     },
 
     lock() {
       try {
-        sessionStorage.removeItem(LB_SESSION_KEY);
+        sessionStorage.removeItem(LB_TOKEN_KEY);
       } catch {
         // ignore
       }
     },
   };
 
+  // Server-Verified Admin API (No credentials stored in JS!)
+  const AdminAPI = {
+    getToken() {
+      try {
+        return sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
+      } catch {
+        return '';
+      }
+    },
+
+    isLoggedIn() {
+      return Boolean(this.getToken());
+    },
+
+    clearToken() {
+      try {
+        sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+      } catch {
+        // ignore
+      }
+    },
+
+    async login(username, password) {
+      const res = await callRpc('admin_login', {
+        p_username: String(username || '').trim(),
+        p_password: String(password || ''),
+      });
+      if (!res || !res.ok || !res.token) {
+        return {
+          ok: false,
+          locked: Boolean(res && res.locked),
+          retryAfterSec: res?.retry_after_sec || 0,
+          error: res?.error || 'Invalid admin credentials.',
+        };
+      }
+      try {
+        sessionStorage.setItem(ADMIN_TOKEN_KEY, res.token);
+      } catch {
+        // ignore
+      }
+      return { ok: true, expiresInSec: res.expires_in_sec || 7200 };
+    },
+
+    async logout() {
+      const token = this.getToken();
+      this.clearToken();
+      if (token) {
+        await callRpc('admin_logout', { p_token: token });
+      }
+      return { ok: true };
+    },
+
+    async _authedCall(fn, params = {}) {
+      const token = this.getToken();
+      if (!token) return { ok: false, unauthorized: true, error: 'Admin login required.' };
+      const res = await callRpc(fn, { p_token: token, ...params });
+      if (res && res.unauthorized) {
+        this.clearToken();
+      }
+      return res;
+    },
+
+    getDashboard() {
+      return this._authedCall('admin_get_dashboard');
+    },
+
+    setGameEnabled(enabled) {
+      return this._authedCall('admin_set_game_enabled', { p_enabled: Boolean(enabled) });
+    },
+
+    resetAttempts(playerId) {
+      return this._authedCall('admin_reset_attempts', { p_player_id: String(playerId || '').trim() });
+    },
+
+    togglePlayerDisabled(playerId, disabled) {
+      return this._authedCall('admin_toggle_player_disabled', {
+        p_player_id: String(playerId || '').trim(),
+        p_disabled: Boolean(disabled),
+      });
+    },
+
+    deletePlayer(playerId) {
+      return this._authedCall('admin_delete_player', { p_player_id: String(playerId || '').trim() });
+    },
+  };
+
+  // Flush any offline pending runs whenever connection comes back
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => {
+      CampaignAPI.flushPendingSubmissions();
+    });
+  }
+
   global.CampaignAPI = CampaignAPI;
   global.LeaderboardAuth = LeaderboardAuth;
+  global.AdminAPI = AdminAPI;
 })(window);

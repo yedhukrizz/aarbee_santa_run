@@ -22,12 +22,224 @@
       this._initLightsStrip();
       this._applyReducedMotionClass();
 
-      const nameInput = document.getElementById('player-name-input');
-      const savedName = localStorage.getItem('aarbbee_player_name') || '';
-      if (nameInput) {
-        nameInput.value = savedName;
-        game.playerName = savedName || 'Hero';
-      }
+      const statusBanner = document.getElementById('game-status-banner');
+      const loginView = document.getElementById('emp-login-view');
+      const confirmView = document.getElementById('emp-confirm-view');
+      const registerView = document.getElementById('emp-register-view');
+      const activeView = document.getElementById('emp-active-view');
+      const empIdInput = document.getElementById('emp-id-input');
+      const btnEmpNext = document.getElementById('btn-emp-next');
+      const empConfirmText = document.getElementById('emp-confirm-text');
+      const btnEmpYes = document.getElementById('btn-emp-yes');
+      const btnEmpNo = document.getElementById('btn-emp-no');
+      const empRegisterLabel = document.getElementById('emp-register-label');
+      const empNameInput = document.getElementById('emp-name-input');
+      const btnEmpRegister = document.getElementById('btn-emp-register');
+      const btnEmpRegBack = document.getElementById('btn-emp-reg-back');
+      const empActiveBadge = document.getElementById('emp-active-badge');
+      const btnEmpSwitch = document.getElementById('btn-emp-switch');
+      const btnStart = document.getElementById('btn-start');
+
+      let pendingLookup = null;
+
+      this.showStartError = (msg, isInfo = false) => {
+        if (!statusBanner) return;
+        if (!msg) {
+          statusBanner.style.display = 'none';
+          statusBanner.textContent = '';
+          statusBanner.classList.remove('info');
+          return;
+        }
+        statusBanner.style.display = 'block';
+        statusBanner.classList.toggle('info', Boolean(isInfo));
+        statusBanner.textContent = msg;
+      };
+
+      this.setStartBusy = (busy) => {
+        if (btnStart) btnStart.classList.toggle('busy', Boolean(busy));
+      };
+
+      const setAuthView = (mode) => {
+        if (loginView) loginView.style.display = mode === 'login' ? 'inline-flex' : 'none';
+        if (confirmView) confirmView.style.display = mode === 'confirm' ? 'block' : 'none';
+        if (registerView) registerView.style.display = mode === 'register' ? 'block' : 'none';
+        if (activeView) activeView.style.display = mode === 'active' ? 'inline-flex' : 'none';
+      };
+
+      const syncRememberedUI = () => {
+        const remembered = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;
+        if (remembered) {
+          game.playerId = remembered.playerId;
+          game.playerName = remembered.nickname;
+          if (empActiveBadge) {
+            empActiveBadge.textContent = `ID ${remembered.playerId} • ${remembered.nickname}`;
+          }
+          setAuthView('active');
+          return remembered;
+        }
+        game.playerId = '';
+        game.playerName = '';
+        setAuthView('login');
+        return null;
+      };
+
+      this.onSessionRequired = (msg) => {
+        syncRememberedUI();
+        this.showStartError(msg || 'Please sign in with your 4-digit Employee ID.');
+        setTimeout(() => empIdInput?.focus(), 40);
+      };
+
+      const refreshGameStatus = async () => {
+        if (!global.CampaignAPI) return;
+        const st = await global.CampaignAPI.getGameStatus();
+        if (st && st.ok && !st.is_open) {
+          if (!st.game_enabled) {
+            this.showStartError('The game is currently paused by the event administrator.');
+          } else {
+            this.showStartError(`Game hours are ${st.open_window || '6:30 AM – 1:30 AM IST'}. Come back during open hours.`);
+          }
+        }
+      };
+
+      const handleEmployeeLookup = async () => {
+        if (!global.CampaignAPI) return false;
+        const raw = (empIdInput?.value || '').trim();
+        if (!global.CampaignAPI.isValidEmployeeId(raw)) {
+          this.showStartError('Employee ID must be exactly 4 digits (e.g. 1042).');
+          empIdInput?.focus();
+          return false;
+        }
+        this.showStartError('');
+        if (btnEmpNext) btnEmpNext.disabled = true;
+        const res = await global.CampaignAPI.lookupPlayer(raw);
+        if (btnEmpNext) btnEmpNext.disabled = false;
+
+        if (!res || !res.ok) {
+          this.showStartError((res && res.error) || 'Could not verify Employee ID. Check connection.');
+          return false;
+        }
+        if (res.disabled) {
+          this.showStartError('This Employee ID has been disabled by the administrator.');
+          return false;
+        }
+        if (res.exists) {
+          const att = Number(res.attempts || 0);
+          const attLabel = att === 1 ? '1 attempt' : `${att} attempts`;
+          pendingLookup = { playerId: raw, nickname: res.nickname, attempts: att };
+          if (empConfirmText) {
+            empConfirmText.textContent = `ID ${raw} used by ${res.nickname} with ${attLabel}. Is this you?`;
+          }
+          setAuthView('confirm');
+          return false;
+        }
+        pendingLookup = { playerId: raw, nickname: '', attempts: 0 };
+        if (empRegisterLabel) {
+          empRegisterLabel.textContent = `New ID ${raw} — enter your Name once to register:`;
+        }
+        if (empNameInput) empNameInput.value = '';
+        setAuthView('register');
+        setTimeout(() => empNameInput?.focus(), 40);
+        return false;
+      };
+
+      empIdInput?.addEventListener('input', () => {
+        empIdInput.value = empIdInput.value.replace(/\D/g, '').slice(0, 4);
+      });
+      empIdInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleEmployeeLookup();
+        }
+      });
+      btnEmpNext?.addEventListener('click', () => {
+        game.audio.init();
+        game.audio.playInteract();
+        handleEmployeeLookup();
+      });
+
+      btnEmpYes?.addEventListener('click', () => {
+        game.audio.init();
+        game.audio.playInteract();
+        if (!pendingLookup || !global.CampaignAPI) return;
+        global.CampaignAPI.saveRememberedPlayer(pendingLookup);
+        pendingLookup = null;
+        this.showStartError('');
+        syncRememberedUI();
+      });
+
+      btnEmpNo?.addEventListener('click', () => {
+        game.audio.init();
+        game.audio.playInteract();
+        pendingLookup = null;
+        if (empIdInput) empIdInput.value = '';
+        setAuthView('login');
+        setTimeout(() => empIdInput?.focus(), 40);
+      });
+
+      const submitNewRegistration = () => {
+        if (!pendingLookup || !global.CampaignAPI) return;
+        const nameVal = (empNameInput?.value || '').trim();
+        if (!nameVal) {
+          this.showStartError('Please enter your Name to register this Employee ID.');
+          empNameInput?.focus();
+          return;
+        }
+        global.CampaignAPI.saveRememberedPlayer({
+          playerId: pendingLookup.playerId,
+          nickname: nameVal,
+          attempts: 0,
+        });
+        pendingLookup = null;
+        this.showStartError('');
+        syncRememberedUI();
+      };
+
+      btnEmpRegister?.addEventListener('click', () => {
+        game.audio.init();
+        game.audio.playInteract();
+        submitNewRegistration();
+      });
+      empNameInput?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitNewRegistration();
+        }
+      });
+      btnEmpRegBack?.addEventListener('click', () => {
+        game.audio.init();
+        game.audio.playInteract();
+        pendingLookup = null;
+        setAuthView('login');
+        setTimeout(() => empIdInput?.focus(), 40);
+      });
+
+      btnEmpSwitch?.addEventListener('click', () => {
+        game.audio.init();
+        game.audio.playInteract();
+        global.CampaignAPI?.clearRememberedPlayer();
+        pendingLookup = null;
+        if (empIdInput) empIdInput.value = '';
+        this.showStartError('');
+        syncRememberedUI();
+        setTimeout(() => empIdInput?.focus(), 40);
+      });
+
+      this.syncRememberedUI = syncRememberedUI;
+      this.refreshGameStatus = refreshGameStatus;
+      syncRememberedUI();
+      refreshGameStatus();
+      global.CampaignAPI?.flushPendingSubmissions();
+
+      // Re-check shared-PC expiry (3:30 PM & 1:30 AM) while on title screen
+      setInterval(() => {
+        if (game.state === 'title' && game.playerId) {
+          const stillValid = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;
+          if (!stillValid) {
+            syncRememberedUI();
+            this.showStartError('Shift boundary reached — please re-enter your Employee ID.', true);
+          }
+        }
+      }, 20000);
 
       // Autoplay-compliant unlock: start Home Screen Christmas music on first valid user interaction
       const onFirstGesture = () => {
@@ -43,12 +255,20 @@
       window.addEventListener('keydown', onFirstGesture);
 
       // Home & Gameplay Start
-      document.getElementById('btn-start')?.addEventListener('click', () => {
+      btnStart?.addEventListener('click', async () => {
         game.audio.init();
         game.audio.playInteract();
-        const val = (nameInput?.value || '').trim() || 'Hero';
-        game.playerName = val;
-        localStorage.setItem('aarbbee_player_name', val);
+        const remembered = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;
+        if (!remembered) {
+          if (loginView && loginView.style.display !== 'none' && empIdInput?.value.trim()) {
+            await handleEmployeeLookup();
+          } else {
+            this.showStartError('Please enter and confirm your 4-digit Employee ID first.');
+            empIdInput?.focus();
+          }
+          return;
+        }
+        this.showStartError('');
         game.start();
       });
 
@@ -160,6 +380,11 @@
 
       this._bindSettingsControls();
 
+      document.getElementById('btn-retry-save')?.addEventListener('click', () => {
+        game.audio.playInteract();
+        game.retryVictorySave && game.retryVictorySave();
+      });
+
       const hsEl = document.getElementById('title-highscore');
       if (hsEl) hsEl.textContent = game.highScore.toLocaleString();
       this.updateMute(game.audio.muted);
@@ -175,7 +400,7 @@
         if (eggCount >= 5) {
           eggCount = 0;
           clearTimeout(eggTimer);
-          window.location.href = './leaderboard.html';
+          window.location.href = './lb-80b9e335f2.html';
         }
       };
       document.getElementById('brand-easter-egg')?.addEventListener('click', onEggTap);
@@ -184,7 +409,7 @@
         const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
         if (!isTyping && game.state !== 'playing' && game.state !== 'boss' && e.ctrlKey && e.shiftKey && e.key && e.key.toLowerCase() === 'l') {
           e.preventDefault();
-          window.location.href = './leaderboard.html';
+          window.location.href = './lb-80b9e335f2.html';
         }
       });
     },
@@ -378,6 +603,8 @@
       if (name === 'title') {
         const hsEl = document.getElementById('title-highscore');
         if (hsEl && this.game) hsEl.textContent = this.game.highScore.toLocaleString();
+        this.syncRememberedUI && this.syncRememberedUI();
+        this.refreshGameStatus && this.refreshGameStatus();
         this.startTitleSnow();
       } else {
         this.stopTitleSnow();
@@ -550,10 +777,13 @@
         statusPill.classList.toggle('gameover', !victory);
       }
       const rankPill = document.getElementById('end-rank-pill');
+      const retrySaveBtn = document.getElementById('btn-retry-save');
+      if (retrySaveBtn) retrySaveBtn.style.display = 'none';
       if (rankPill) {
+        rankPill.classList.remove('saved', 'error');
         if (victory) {
           rankPill.style.display = 'inline-block';
-          rankPill.textContent = '⚡ Recording verified full completion...';
+          rankPill.textContent = '⏳ Saving…';
         } else {
           rankPill.style.display = 'none';
           rankPill.textContent = '';
@@ -589,17 +819,43 @@
       }
     },
 
+    setSubmissionSaving() {
+      const rankPill = document.getElementById('end-rank-pill');
+      const retrySaveBtn = document.getElementById('btn-retry-save');
+      if (retrySaveBtn) retrySaveBtn.style.display = 'none';
+      if (!rankPill) return;
+      rankPill.style.display = 'inline-block';
+      rankPill.classList.remove('saved', 'error');
+      rankPill.textContent = '⏳ Saving…';
+    },
+
     showSubmissionRank(res) {
       const rankPill = document.getElementById('end-rank-pill');
+      const retrySaveBtn = document.getElementById('btn-retry-save');
       if (!rankPill) return;
-      if (!res || !res.ok || res.localOnly || !res.rank) {
-        rankPill.style.display = 'none';
+
+      if (res && res.ok) {
+        rankPill.style.display = 'inline-block';
+        rankPill.classList.remove('error');
+        rankPill.classList.add('saved');
+        if (retrySaveBtn) retrySaveBtn.style.display = 'none';
+        if (res.rank) {
+          const runs = res.attemptsToComplete || 1;
+          const runsLabel = runs === 1 ? '1 Run!' : `${runs} Runs`;
+          rankPill.textContent = `✓ Saved • Verified Rank #${res.rank} of ${res.totalPlayers || res.rank} • Cleared in ${runsLabel}`;
+        } else {
+          rankPill.textContent = '✓ Saved • Run verified on server!';
+        }
         return;
       }
-      const runs = res.attemptsToComplete || 1;
-      const runsLabel = runs === 1 ? '1 Run!' : `${runs} Runs`;
+
       rankPill.style.display = 'inline-block';
-      rankPill.textContent = `🏆 Verified Rank #${res.rank} of ${res.totalPlayers || res.rank} • Cleared in ${runsLabel}`;
+      rankPill.classList.remove('saved');
+      rankPill.classList.add('error');
+      rankPill.textContent = (res && res.error) || 'Could not save score to server.';
+      if (retrySaveBtn) {
+        retrySaveBtn.style.display = res && res.pending ? 'inline-flex' : 'none';
+      }
     },
 
     showQuiz(question, duration, maxDuration = 10.0) {

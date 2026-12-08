@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Event Admin • Santa's Christmas Run</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body.page-scroll {
+      overflow-y: auto;
+      background: radial-gradient(circle at top, #102046 0%, #020617 72%);
+      color: #f8fafc;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    }
+    .adm-shell {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+    }
+    .adm-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .adm-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .adm-brand img { height: 40px; }
+    .adm-title {
+      font-size: 18px;
+      font-weight: 900;
+      color: #fde047;
+      margin: 0;
+    }
+    .adm-sub {
+      font-size: 12px;
+      color: #93c5fd;
+    }
+    .adm-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .adm-card {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 12px 30px rgba(2, 6, 23, 0.6);
+    }
+    .adm-login-wrap {
+      max-width: 420px;
+      margin: 60px auto;
+      text-align: center;
+    }
+    .adm-input {
+      width: 100%;
+      box-sizing: border-box;
+      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 600;
+      outline: none;
+    }
+    .adm-input:focus {
+      border-color: #facc15;
+    }
+    .adm-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .adm-stat {
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .adm-stat span {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #94a3b8;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+    .adm-stat strong {
+      font-size: 20px;
+      font-weight: 900;
+      color: #fde047;
+    }
+    .adm-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .adm-table-wrap {
+      overflow-x: auto;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 12px;
+    }
+    .adm-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+    .adm-table th, .adm-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.14);
+      white-space: nowrap;
+    }
+    .adm-table th {
+      background: rgba(30, 41, 59, 0.85);
+      color: #bae6fd;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .adm-table tr.disabled-row {
+      opacity: 0.58;
+      background: rgba(127, 29, 29, 0.18);
+    }
+    .adm-flag {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin: 1px 3px 1px 0;
+      background: rgba(244, 63, 94, 0.22);
+      border: 1px solid rgba(251, 113, 133, 0.5);
+      color: #fecdd3;
+    }
+    .adm-flag.warn {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+    .adm-btn {
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .adm-btn:hover { background: rgba(56, 189, 248, 0.2); }
+    .adm-btn.primary {
+      background: linear-gradient(180deg, #facc15, #eab308);
+      border-color: #fde047;
+      color: #0f172a;
+      font-weight: 900;
+    }
+    .adm-btn.on {
+      background: rgba(34, 197, 94, 0.22);
+      border-color: #4ade80;
+      color: #86efac;
+    }
+    .adm-btn.off {
+      background: rgba(225, 29, 72, 0.22);
+      border-color: #fb7185;
+      color: #fecdd3;
+    }
+    .adm-btn.danger {
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+    }
+    .adm-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .adm-err {
+      color: #fda4af;
+      font-size: 13px;
+      min-height: 20px;
+      margin: 8px 0;
+    }
+  </style>
+  <script src="js/campaign.js" defer></script>
+  <script src="js/admin.js" defer></script>
+</head>
+<body class="page-scroll">
+  <div class="adm-shell">
+    <header class="adm-topbar">
+      <div class="adm-brand">
+        <img src="assets/aarbee-logo.png" alt="AARBEE Structures" />
+        <div>
+          <h1 class="adm-title">AARBEE SANTA RUN • EVENT ADMIN</h1>
+          <div id="adm-server-info" class="adm-sub">Server-Protected Administration Console</div>
+        </div>
+      </div>
+      <div id="adm-top-actions" class="adm-actions" style="display:none;">
+        <button id="adm-toggle-game" class="adm-btn" type="button">Game: —</button>
+        <button id="adm-export-csv" class="adm-btn primary" type="button">⬇ Export CSV</button>
+        <button id="adm-refresh" class="adm-btn" type="button">↻ Refresh</button>
+        <button id="adm-logout" class="adm-btn danger" type="button">Log Out</button>
+      </div>
+    </header>
+
+    <!-- LOGIN CARD -->
+    <section id="adm-login-card" class="adm-card adm-login-wrap">
+      <h2 style="margin-top:0;color:#fde047;">ADMIN LOGIN</h2>
+      <p style="font-size:13px;color:#cbd5e1;">Credentials are verified on the Supabase server. 5 wrong guesses lock login for 5 minutes.</p>
+      <div style="display:flex;flex-direction:column;gap:10px;margin:14px 0;">
+        <input id="adm-user" type="text" class="adm-input" placeholder="Admin Username" autocomplete="username" />
+        <input id="adm-pass" type="password" class="adm-input" placeholder="Admin Password" autocomplete="current-password" />
+      </div>
+      <div id="adm-login-err" class="adm-err"></div>
+      <button id="adm-login-btn" class="adm-btn primary" type="button" style="width:100%;padding:11px;font-size:14px;">SIGN IN</button>
+    </section>
+
+    <!-- DASHBOARD -->
+    <main id="adm-dashboard" style="display:none;">
+      <div class="adm-stats">
+        <div class="adm-stat"><span>Game Switch</span><strong id="stat-game-switch">—</strong></div>
+        <div class="adm-stat"><span>Server IST Hours</span><strong id="stat-hours">—</strong></div>
+        <div class="adm-stat"><span>Registered IDs</span><strong id="stat-players">0</strong></div>
+        <div class="adm-stat"><span>Flagged IDs</span><strong id="stat-flagged">0</strong></div>
+      </div>
+
+      <!-- TOP 10 FOR PRIZES -->
+      <section class="adm-card">
+        <h2 style="margin:0 0 10px;font-size:16px;color:#fde047;">🏆 Top 10 Standings (Prizes — Min Runs, Fastest Time)</h2>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr><th>Rank</th><th>Emp ID</th><th>Name</th><th>Runs to Clear</th><th>Best Time</th><th>Best Score</th><th>Difficulty</th><th>Completed</th></tr>
+            </thead>
+            <tbody id="adm-top10-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ALL PLAYERS & FLAGS -->
+      <section class="adm-card">
+        <div class="adm-toolbar">
+          <h2 style="margin:0;font-size:16px;color:#bae6fd;">👥 All Employees &amp; Integrity Flags</h2>
+          <div class="adm-actions">
+            <input id="adm-search" type="text" class="adm-input" placeholder="Filter by ID or name..." style="width:220px;padding:7px 10px;font-size:13px;" />
+            <button id="adm-filter-flagged" class="adm-btn" type="button">Flagged Only: OFF</button>
+          </div>
+        </div>
+        <div id="adm-action-msg" class="adm-err" style="margin:0 0 8px;"></div>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr>
+                <th>Emp ID</th>
+                <th>Name</th>
+                <th>Attempts</th>
+                <th>Wins</th>
+                <th>Best Time</th>
+                <th>Devices</th>
+                <th>Last Seen</th>
+                <th>Flags</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adm-players-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- RECENT AUDIT EVENTS -->
+      <section class="adm-card">
+        <h2 style="margin:0 0 10px;font-size:16px;color:#fda4af;">🚨 Recent Flagged Server Events</h2>
+        <div class="adm-table-wrap">
+          <table class="adm-table">
+            <thead>
+              <tr><th>Time</th><th>Event</th><th>Emp ID</th><th>Device Tag</th><th>Detail</th></tr>
+            </thead>
+            <tbody id="adm-audit-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

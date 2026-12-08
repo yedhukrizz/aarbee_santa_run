@@ -205,9 +205,36 @@
           <img src="assets/ui-assets/assets/logo_aarbee_tagline.png" alt="AARBEE — Innovative. Professional. Reliable." class="hero-aarbee-logo" />
           <img src="assets/ui-assets/assets/title_logo_santas_christmas_run.png" alt="SANTA'S CHRISTMAS RUN — The Journey to Aarbee Structures!" class="hero-main-title-img" />
 
-          <div class="ref-pilot-wrap">
-            <label for="player-name-input">PILOT</label>
-            <input id="player-name-input" type="text" maxlength="20" placeholder="Enter Pilot Name" />
+          <div id="game-status-banner" class="game-status-banner" style="display:none;"></div>
+
+          <div id="emp-auth-box" class="emp-auth-box">
+            <div id="emp-login-view" class="ref-pilot-wrap">
+              <label for="emp-id-input">EMP ID</label>
+              <input id="emp-id-input" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="4-digit ID (e.g. 1042)" autocomplete="off" />
+              <button id="btn-emp-next" class="emp-mini-btn" type="button">OK</button>
+            </div>
+
+            <div id="emp-confirm-view" class="emp-card-prompt" style="display:none;">
+              <p id="emp-confirm-text" class="emp-prompt-text"></p>
+              <div class="emp-prompt-actions">
+                <button id="btn-emp-yes" class="emp-mini-btn confirm" type="button">Yes, that's me</button>
+                <button id="btn-emp-no" class="emp-mini-btn ghost" type="button">No, switch</button>
+              </div>
+            </div>
+
+            <div id="emp-register-view" class="emp-card-prompt" style="display:none;">
+              <p id="emp-register-label" class="emp-prompt-text"></p>
+              <div class="emp-prompt-actions">
+                <input id="emp-name-input" type="text" maxlength="28" placeholder="Enter Your Name" class="emp-inline-input" autocomplete="off" />
+                <button id="btn-emp-register" class="emp-mini-btn confirm" type="button">Save</button>
+                <button id="btn-emp-reg-back" class="emp-mini-btn ghost" type="button">Back</button>
+              </div>
+            </div>
+
+            <div id="emp-active-view" class="ref-pilot-wrap emp-active-pill" style="display:none;">
+              <span id="emp-active-badge" class="emp-active-badge"></span>
+              <button id="btn-emp-switch" class="emp-switch-btn" type="button">Not you? Switch player</button>
+            </div>
           </div>
 
           <button id="btn-start" class="btn-play-img" type="button" aria-label="Play Now">
@@ -498,7 +525,10 @@
       <h2 id="end-title">WELCOME TO AARBEE STRUCTURES HQ!</h2>
       <p id="end-subtitle" class="subtitle"></p>
       <div id="santa-thanks" class="santa-thanks-box"></div>
-      <div id="end-rank-pill" class="end-rank-pill" style="display:none;"></div>
+      <div id="end-save-row" class="end-save-row">
+        <div id="end-rank-pill" class="end-rank-pill" style="display:none;"></div>
+        <button id="btn-retry-save" class="btn-secondary btn-compact" type="button" style="display:none;">↻ Retry Save</button>
+      </div>
 
       <div class="end-stats-grid">
         <div class="end-stat"><span>SCORE</span><strong id="end-score">0</strong></div>

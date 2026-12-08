@@ -1167,6 +1167,132 @@ body.reduced-motion .santa-hero-img {
   box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
 }
 
+/* Employee ID Auth & Status Banner */
+.game-status-banner {
+  max-width: 440px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  background: rgba(225, 29, 72, 0.2);
+  border: 1px solid rgba(251, 113, 133, 0.6);
+  color: #fecdd3;
+  box-shadow: 0 8px 20px rgba(2, 6, 23, 0.5);
+}
+
+.game-status-banner.info {
+  background: rgba(14, 165, 233, 0.18);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+
+.emp-auth-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.emp-card-prompt {
+  max-width: 440px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(12, 26, 62, 0.94), rgba(7, 17, 42, 0.98));
+  border: 1.5px solid rgba(125, 211, 252, 0.65);
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.65);
+  text-align: center;
+}
+
+.emp-prompt-text {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.emp-prompt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.emp-inline-input {
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  border-radius: 999px;
+  padding: 6px 12px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  outline: none;
+  width: 170px;
+}
+
+.emp-inline-input:focus {
+  border-color: #fde047;
+}
+
+.emp-mini-btn {
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  background: linear-gradient(180deg, #facc15, #eab308);
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 6px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.emp-mini-btn.confirm {
+  background: linear-gradient(180deg, #22c55e, #15803d);
+  border-color: rgba(134, 239, 172, 0.65);
+  color: #ffffff;
+}
+
+.emp-mini-btn.ghost {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #e2e8f0;
+}
+
+.emp-active-pill {
+  padding: 6px 12px;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.emp-active-badge {
+  font-size: 13px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.emp-switch-btn {
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  color: #bae6fd;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.emp-switch-btn:hover {
+  background: rgba(56, 189, 248, 0.28);
+  color: #ffffff;
+}
+
+.btn-play-img.busy {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
 /* Candy-Cane Framed Play Button PNG */
 .btn-play-img {
   background: transparent;
@@ -1748,6 +1874,15 @@ body.reduced-motion .xmas-bulb {
   color: #ffffff;
 }
 
+.end-save-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
 .end-rank-pill {
   display: inline-block;
   padding: 7px 16px;
@@ -1757,7 +1892,19 @@ body.reduced-motion .xmas-bulb {
   color: #fde047;
   background: rgba(250, 204, 21, 0.14);
   border: 1px solid rgba(250, 204, 21, 0.48);
-  margin-bottom: 6px;
+  margin-bottom: 0;
+}
+
+.end-rank-pill.saved {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(74, 222, 128, 0.55);
+}
+
+.end-rank-pill.error {
+  color: #fecdd3;
+  background: rgba(225, 29, 72, 0.18);
+  border-color: rgba(251, 113, 133, 0.55);
 }
 
 /* Compact Touch D-Pad (shown on touch devices / narrow screens) */

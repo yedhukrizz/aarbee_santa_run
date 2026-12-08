@@ -1,5 +1,7 @@
-// Hidden Easter-Egg Leaderboard Controller (Supabase Backend)
+// Hidden Easter-Egg Leaderboard Controller (Server-Protected Supabase Backend)
 (function (global) {
+  const PAGE_SIZE = 25;
+
   function escapeHtml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
@@ -85,17 +87,29 @@
     const headerSub = document.getElementById('lb-header-sub');
     const tabMin = document.getElementById('lb-tab-min');
     const tabFast = document.getElementById('lb-tab-fast');
+    const searchInput = document.getElementById('lb-search-input');
+    const searchClear = document.getElementById('lb-search-clear');
+    const myRankIdInput = document.getElementById('lb-myrank-id');
+    const myRankBtn = document.getElementById('lb-myrank-btn');
+    const myRankBox = document.getElementById('lb-myrank-box');
+    const moreWrap = document.getElementById('lb-more-wrap');
+    const loadMoreBtn = document.getElementById('lb-load-more');
 
     let currentSort = 'min_runs';
+    let currentSearch = '';
+    let loadedEntries = [];
+    let totalEntries = 0;
+    let myRankData = null;
 
-    const myPlayerId = localStorage.getItem('aarbbee_player_id_v1') || '';
-    const myPlayerName = (localStorage.getItem('aarbbee_player_name') || '').trim();
-
-    const isMe = (e) => {
-      if (myPlayerId && e.playerId === myPlayerId) return true;
-      if (myPlayerName && e.nickname && e.nickname.toLowerCase() === myPlayerName.toLowerCase()) return true;
-      return false;
+    const getActivePlayerId = () => {
+      const rem = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;
+      return rem ? rem.playerId : '';
     };
+
+    const remembered = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;
+    if (remembered && myRankIdInput) {
+      myRankIdInput.value = remembered.playerId;
+    }
 
     function setHeaderMode(unlocked) {
       if (refreshBtn) refreshBtn.style.display = unlocked ? 'inline-flex' : 'none';
@@ -106,85 +120,94 @@
       if (headerSub) {
         headerSub.textContent = unlocked
           ? 'Verified Full Completions • Minimum Runs & Fastest Time'
-          : 'Easter-Egg Access Only • Encrypted Verification';
+          : 'Easter-Egg Access Only • Server Verification';
       }
     }
 
-    async function loadBoard() {
-      if (refreshBtn) refreshBtn.disabled = true;
-      rowsEl.innerHTML = '<p class="subtitle">Fetching latest standings...</p>';
-      const res = await global.CampaignAPI.getLeaderboard(20, currentSort);
-      if (refreshBtn) refreshBtn.disabled = false;
+    function showLocked() {
+      if (boardCard) boardCard.style.display = 'none';
+      if (gateCard) gateCard.style.display = 'block';
+      setHeaderMode(false);
+      setTimeout(() => keyInput?.focus(), 40);
+    }
 
-      if (res.unconfigured) {
-        rowsEl.innerHTML = '<p class="subtitle">Supabase backend is not configured yet.</p>';
+    function renderMyRankBox(res, checkedId) {
+      if (!myRankBox) return;
+      if (!res || !res.ok) {
+        myRankBox.style.display = 'block';
+        myRankBox.textContent = (res && res.error) || 'Could not look up rank.';
         return;
       }
-      if (!res.ok) {
-        rowsEl.innerHTML = `
-          <p class="subtitle" style="color:#fda4af;">${escapeHtml(res.error || 'Could not load shared leaderboard.')}</p>
-          <button type="button" class="btn-secondary btn-compact" id="lb-retry-btn">Try Again</button>
-        `;
-        document.getElementById('lb-retry-btn')?.addEventListener('click', loadBoard);
+      myRankBox.style.display = 'block';
+      if (!res.found || !res.entry) {
+        myRankBox.textContent = `Employee ID ${escapeHtml(checkedId)} has not recorded a full win yet (Total finishers: ${Number(res.totalPlayers || 0)}).`;
+        return;
+      }
+      const e = res.entry;
+      myRankBox.innerHTML = `Your Standing: <strong>#${e.rank}</strong> of ${Number(res.totalPlayers || e.rank)} • ${escapeHtml(e.nickname)} • ${formatRuns(e.attemptsToComplete)} • ${global.CampaignAPI.formatMs(e.totalTimeMs)} • ⭐ ${Number(e.xp || 0).toLocaleString()}`;
+    }
+
+    function renderEntries() {
+      if (loadedEntries.length === 0) {
+        rowsEl.innerHTML = currentSearch
+          ? `<p class="subtitle">No finishers matched "${escapeHtml(currentSearch)}".</p>`
+          : '<p class="subtitle">No completed full runs recorded yet. Defeat The Steel Guardian and reach AARBEE HQ to claim #1!</p>';
         return;
       }
 
-      const entries = Array.isArray(res.entries) ? res.entries : [];
-      if (entries.length === 0) {
-        rowsEl.innerHTML = '<p class="subtitle">No completed full runs recorded yet. Defeat The Steel Guardian and reach AARBEE HQ to claim #1!</p>';
-        return;
-      }
-
-      const myEntry = entries.find(isMe);
-      const podiumOrder = [entries[1], entries[0], entries[2]].filter(Boolean);
+      const showPodium = !currentSearch && loadedEntries.length > 0;
+      const podiumOrder = showPodium ? [loadedEntries[1], loadedEntries[0], loadedEntries[2]].filter(Boolean) : [];
       const medals = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
       rowsEl.innerHTML = `
         <div class="lb-meta-row">
           <div style="font-size:13px;color:#93c5fd;">
-            Full Finishers: <strong style="color:#fde047;">${Number(res.totalEntries || entries.length)}</strong>
+            Full Finishers: <strong style="color:#fde047;">${Number(totalEntries || loadedEntries.length)}</strong>
+            ${currentSearch ? ` • Showing matches for "${escapeHtml(currentSearch)}"` : ''}
           </div>
           ${
-            myEntry
-              ? `<span class="lb-rank-pill gold">Your Rank: #${myEntry.rank} • ${formatRuns(myEntry.attemptsToComplete)} • ${global.CampaignAPI.formatMs(myEntry.totalTimeMs)}</span>`
-              : myPlayerName
-                ? `<span class="lb-rank-pill">Playing as ${escapeHtml(myPlayerName)} — complete the full run to rank!</span>`
-                : ''
+            myRankData
+              ? `<span class="lb-rank-pill gold">Your Rank: #${myRankData.rank} • ${formatRuns(myRankData.attemptsToComplete)} • ${global.CampaignAPI.formatMs(myRankData.totalTimeMs)}</span>`
+              : ''
           }
         </div>
 
-        <div class="lb-podium">
-          ${podiumOrder
-            .map((e) => {
-              const runs = Number(e.attemptsToComplete || 1);
-              return `
-                <div class="lb-podium-card rank-${e.rank} ${isMe(e) ? 'is-me' : ''}">
-                  <div class="lb-podium-medal">${medals[e.rank] || '🏅'}</div>
-                  <div class="lb-podium-rank">RANK #${e.rank}</div>
-                  <div class="lb-podium-name">${escapeHtml(e.nickname)}</div>
-                  <div style="margin-bottom:6px;">
-                    <span class="lb-runs-pill ${runs === 1 ? 'one-shot' : ''}">${formatRuns(runs)}</span>
-                  </div>
-                  <div class="lb-podium-time">${global.CampaignAPI.formatMs(e.totalTimeMs)}</div>
-                  <div class="lb-podium-xp">⭐ ${Number(e.xp || 0).toLocaleString()} • <span class="lb-diff-tag">${escapeHtml(e.difficulty || 'normal')}</span></div>
-                </div>
-              `;
-            })
-            .join('')}
-        </div>
+        ${
+          showPodium
+            ? `<div class="lb-podium">
+                ${podiumOrder
+                  .map((e) => {
+                    const runs = Number(e.attemptsToComplete || 1);
+                    return `
+                      <div class="lb-podium-card rank-${e.rank} ${e.isYou ? 'is-me' : ''}">
+                        <div class="lb-podium-medal">${medals[e.rank] || '🏅'}</div>
+                        <div class="lb-podium-rank">RANK #${e.rank}</div>
+                        <div class="lb-podium-name">${escapeHtml(e.nickname)}${e.isYou ? ' (YOU)' : ''}</div>
+                        <div style="margin-bottom:6px;">
+                          <span class="lb-runs-pill ${runs === 1 ? 'one-shot' : ''}">${formatRuns(runs)}</span>
+                        </div>
+                        <div class="lb-podium-time">${global.CampaignAPI.formatMs(e.totalTimeMs)}</div>
+                        <div class="lb-podium-xp">⭐ ${Number(e.xp || 0).toLocaleString()} • <span class="lb-diff-tag">${escapeHtml(e.difficulty || 'normal')}</span></div>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>`
+            : ''
+        }
 
         <div class="lb-table-wrap">
           <table class="lb-table">
             <thead>
-              <tr><th>Rank</th><th>Pilot</th><th>Runs to Clear</th><th>Difficulty</th><th>Time</th><th>Score</th><th>Completed</th></tr>
+              <tr><th>Rank</th><th>Player</th><th>Runs to Clear</th><th>Difficulty</th><th>Time</th><th>Score</th><th>Completed</th></tr>
             </thead>
             <tbody>
-              ${entries
+              ${loadedEntries
                 .map((e) => {
                   const runs = Number(e.attemptsToComplete || 1);
-                  return `<tr class="${isMe(e) ? 'is-me' : ''}">
+                  return `<tr class="${e.isYou ? 'is-me' : ''}">
                     <td><strong>#${e.rank}</strong></td>
-                    <td>${escapeHtml(e.nickname)}${isMe(e) ? '<span class="lb-you-tag">YOU</span>' : ''}</td>
+                    <td>${escapeHtml(e.nickname)}${e.isYou ? '<span class="lb-you-tag">YOU</span>' : ''}</td>
                     <td><span class="lb-runs-pill ${runs === 1 ? 'one-shot' : ''}">${formatRuns(runs)}</span></td>
                     <td><span class="lb-diff-tag">${escapeHtml(e.difficulty || 'normal')}</span></td>
                     <td><code>${global.CampaignAPI.formatMs(e.totalTimeMs)}</code></td>
@@ -199,11 +222,81 @@
       `;
     }
 
+    async function loadBoard(append = false) {
+      if (refreshBtn) refreshBtn.disabled = true;
+      if (loadMoreBtn) loadMoreBtn.disabled = true;
+
+      if (!append) {
+        loadedEntries = [];
+        rowsEl.innerHTML = '<p class="subtitle">Fetching latest standings...</p>';
+        if (moreWrap) moreWrap.style.display = 'none';
+      }
+
+      const activeId = getActivePlayerId() || (myRankIdInput?.value || '').trim();
+      const res = await global.CampaignAPI.getLeaderboard({
+        limit: PAGE_SIZE,
+        offset: append ? loadedEntries.length : 0,
+        sort: currentSort,
+        search: currentSearch,
+        playerId: activeId,
+      });
+
+      if (refreshBtn) refreshBtn.disabled = false;
+      if (loadMoreBtn) loadMoreBtn.disabled = false;
+
+      if (res && res.unauthorized) {
+        if (gateErr) gateErr.textContent = res.error || 'Session expired. Please unlock again.';
+        showLocked();
+        return;
+      }
+
+      if (res.unconfigured) {
+        rowsEl.innerHTML = '<p class="subtitle">Supabase backend is not configured yet.</p>';
+        return;
+      }
+      if (!res.ok) {
+        rowsEl.innerHTML = `
+          <p class="subtitle" style="color:#fda4af;">${escapeHtml(res.error || 'Could not load shared leaderboard.')}</p>
+          <button type="button" class="btn-secondary btn-compact" id="lb-retry-btn">Try Again</button>
+        `;
+        document.getElementById('lb-retry-btn')?.addEventListener('click', () => loadBoard(false));
+        return;
+      }
+
+      const incoming = Array.isArray(res.entries) ? res.entries : [];
+      loadedEntries = append ? loadedEntries.concat(incoming) : incoming;
+      totalEntries = Number(res.totalEntries || loadedEntries.length);
+      if (res.myRank !== undefined) {
+        myRankData = res.myRank || null;
+      }
+
+      renderEntries();
+      if (moreWrap) {
+        moreWrap.style.display = res.hasMore ? 'block' : 'none';
+      }
+    }
+
+    async function lookupMyRank() {
+      const pid = (myRankIdInput?.value || '').replace(/\D/g, '').slice(0, 4);
+      if (myRankIdInput) myRankIdInput.value = pid;
+      if (!global.CampaignAPI.isValidEmployeeId(pid)) {
+        if (myRankBox) {
+          myRankBox.style.display = 'block';
+          myRankBox.textContent = 'Enter a 4-digit Employee ID to check your rank.';
+        }
+        return;
+      }
+      if (myRankBtn) myRankBtn.disabled = true;
+      const res = await global.CampaignAPI.getMyRank(pid);
+      if (myRankBtn) myRankBtn.disabled = false;
+      renderMyRankBox(res, pid);
+    }
+
     async function showUnlocked() {
       gateCard.style.display = 'none';
       boardCard.style.display = 'block';
       setHeaderMode(true);
-      await loadBoard();
+      await loadBoard(false);
     }
 
     async function tryUnlock() {
@@ -229,8 +322,41 @@
         currentSort = nextSort;
         tabMin?.classList.toggle('active', currentSort === 'min_runs');
         tabFast?.classList.toggle('active', currentSort === 'fastest');
-        loadBoard();
+        loadBoard(false);
       });
+    });
+
+    let searchTimer = null;
+    searchInput?.addEventListener('input', () => {
+      const val = searchInput.value.trim();
+      if (searchClear) searchClear.style.display = val ? 'inline-flex' : 'none';
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        currentSearch = val;
+        loadBoard(false);
+      }, 300);
+    });
+    searchClear?.addEventListener('click', () => {
+      if (searchInput) searchInput.value = '';
+      searchClear.style.display = 'none';
+      currentSearch = '';
+      loadBoard(false);
+    });
+
+    myRankIdInput?.addEventListener('input', () => {
+      myRankIdInput.value = myRankIdInput.value.replace(/\D/g, '').slice(0, 4);
+    });
+    myRankIdInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') lookupMyRank();
+    });
+    myRankBtn?.addEventListener('click', () => {
+      audio.playInteract();
+      lookupMyRank();
+    });
+
+    loadMoreBtn?.addEventListener('click', () => {
+      audio.playInteract();
+      loadBoard(true);
     });
 
     unlockBtn?.addEventListener('click', tryUnlock);
@@ -241,15 +367,12 @@
     );
     refreshBtn?.addEventListener('click', () => {
       audio.playInteract();
-      loadBoard();
+      loadBoard(false);
     });
     lockBtn?.addEventListener('click', () => {
       audio.playInteract();
       global.LeaderboardAuth.lock();
-      boardCard.style.display = 'none';
-      gateCard.style.display = 'block';
-      setHeaderMode(false);
-      setTimeout(() => keyInput?.focus(), 40);
+      showLocked();
     });
 
     if (global.LeaderboardAuth.isUnlocked()) {

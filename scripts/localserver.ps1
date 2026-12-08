@@ -19,7 +19,7 @@ Write-Host ""
 Write-Host "===================================================" -ForegroundColor Cyan
 Write-Host "  AARBEE Santa's 3-Minute Run - Local Server" -ForegroundColor Yellow
 Write-Host "  3D Game     : $prefix" -ForegroundColor Green
-Write-Host "  Leaderboard : ${prefix}leaderboard.html" -ForegroundColor Green
+Write-Host "  Leaderboard : ${prefix}lb-80b9e335f2.html" -ForegroundColor Green
 Write-Host "  Press Ctrl+C to stop the server." -ForegroundColor Gray
 Write-Host "===================================================" -ForegroundColor Cyan
 Write-Host ""

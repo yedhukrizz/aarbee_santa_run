@@ -47,8 +47,13 @@
       this.invincibleTimer = 0;
       this.highScore = parseInt(localStorage.getItem('aarbbee_santa_highscore') || '0', 10);
 
-      // Player physics + Chariot Suspension
-      this.playerName = localStorage.getItem('aarbbee_player_name') || 'Hero';
+      // Player identity (4-digit Employee ID remembered until shift boundary)
+      const remembered = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;
+      this.playerId = remembered ? remembered.playerId : '';
+      this.playerName = remembered ? remembered.nickname : '';
+      this._startingRun = false;
+      this._lastVictoryPayload = null;
+      this._pendingRetryTimer = null;
       this.lane = 1; // 0, 1, 2
       this.targetX = 0;
       this.laneVel = 0;
@@ -389,8 +394,58 @@
       if (this.diffConfig[mode]) this.difficulty = mode;
     }
 
-    start(mode) {
+    async start(mode) {
+      if (this._startingRun) return;
       if (mode && this.diffConfig[mode]) this.difficulty = mode;
+
+      if (!global.CampaignAPI) return;
+      const remembered = global.CampaignAPI.getRememberedPlayer();
+      if (!remembered) {
+        if (this.ui && this.ui.onSessionRequired) {
+          this.ui.onSessionRequired('Please enter and confirm your 4-digit Employee ID before playing.');
+        }
+        return;
+      }
+
+      this._startingRun = true;
+      this._stopPendingRetryLoop();
+      this._lastVictoryPayload = null;
+      if (this.ui && this.ui.setStartBusy) this.ui.setStartBusy(true);
+
+      this._reportSessionFailed();
+      this.campaignSession = null;
+
+      let ses;
+      try {
+        ses = await global.CampaignAPI.startSession({
+          playerId: remembered.playerId,
+          nickname: remembered.nickname,
+          difficulty: this.difficulty
+        });
+      } finally {
+        this._startingRun = false;
+        if (this.ui && this.ui.setStartBusy) this.ui.setStartBusy(false);
+      }
+
+      if (!ses || !ses.ok || !ses.sessionId) {
+        if (this.ui && this.ui.showStartError) {
+          this.ui.showStartError((ses && ses.error) || 'Cannot start game session right now.');
+        }
+        return;
+      }
+
+      this.playerId = remembered.playerId;
+      this.playerName = remembered.nickname;
+      this.campaignSession = {
+        sessionId: ses.sessionId,
+        playerId: remembered.playerId,
+        attemptNumber: ses.attemptNumber || 0,
+        completed: false,
+        act1Reported: false,
+        act1Sending: false,
+        act1Pending: false
+      };
+
       const cfg = this.diffConfig[this.difficulty] || this.diffConfig.normal;
       if (this.quizDeck) this.quizDeck._refill();
 
@@ -406,23 +461,6 @@
       this.reachedBoss = false;
       this.bossApproachWarned = false;
       this.pausedFromState = 'playing';
-      this._reportSessionFailed();
-      this.campaignSession = null;
-      if (global.CampaignAPI) {
-        const pid = global.CampaignAPI.getOrCreatePlayerId();
-        const runSession = { sessionId: 'LOCAL', playerId: pid, completed: false };
-        this.campaignSession = runSession;
-        global.CampaignAPI.startSession({
-          playerId: pid,
-          nickname: this.playerName || 'Hero',
-          difficulty: this.difficulty
-        }).then((ses) => {
-          if (this.campaignSession === runSession && ses && ses.sessionId) {
-            runSession.sessionId = ses.sessionId;
-            runSession.attemptNumber = ses.attemptNumber || null;
-          }
-        });
-      }
 
       this.state = 'intro';
       this.introTimer = 3.6;
@@ -499,6 +537,28 @@
       this.ui.showScreen('hud');
     }
 
+    _reportAct1Complete() {
+      if (!global.CampaignAPI || !this.campaignSession) return;
+      const ses = this.campaignSession;
+      if (ses.act1Reported || ses.act1Sending) return;
+      ses.act1Sending = true;
+      global.CampaignAPI.reportAct1Complete({
+        sessionId: ses.sessionId,
+        playerId: ses.playerId
+      }).then((res) => {
+        ses.act1Sending = false;
+        if (res && res.ok) {
+          ses.act1Reported = true;
+          ses.act1Pending = false;
+          if (typeof res.attempt_number === 'number') {
+            ses.attemptNumber = res.attempt_number;
+          }
+        } else {
+          ses.act1Pending = true;
+        }
+      });
+    }
+
     _reportSessionFailed() {
       if (!global.CampaignAPI || !this.campaignSession) return;
       if (this.campaignSession.completed || this.campaignSession.failedReported) return;
@@ -511,7 +571,45 @@
       });
     }
 
+    _stopPendingRetryLoop() {
+      if (this._pendingRetryTimer) {
+        clearInterval(this._pendingRetryTimer);
+        this._pendingRetryTimer = null;
+      }
+    }
+
+    _startPendingRetryLoop() {
+      this._stopPendingRetryLoop();
+      this._pendingRetryTimer = setInterval(() => {
+        if (this.state !== 'victory') {
+          this._stopPendingRetryLoop();
+          return;
+        }
+        if (navigator.onLine !== false) {
+          this.retryVictorySave();
+        }
+      }, 10000);
+    }
+
+    retryVictorySave() {
+      if (!global.CampaignAPI || !this._lastVictoryPayload || this._savingVictory) return;
+      this._savingVictory = true;
+      if (this.ui && this.ui.setSubmissionSaving) {
+        this.ui.setSubmissionSaving();
+      }
+      global.CampaignAPI.submitCompletedRun(this._lastVictoryPayload).then((subRes) => {
+        this._savingVictory = false;
+        if (subRes && subRes.ok) {
+          this._stopPendingRetryLoop();
+        }
+        if (this.state === 'victory' && this.ui && this.ui.showSubmissionRank) {
+          this.ui.showSubmissionRank(subRes);
+        }
+      });
+    }
+
     returnToHome() {
+      this._stopPendingRetryLoop();
       this._reportSessionFailed();
       this._clearDynamicEntities();
       if (this.homeCottage) {
@@ -1002,17 +1100,14 @@
         );
       }
       this.ui.showEndScreen(true, this);
-      if (global.CampaignAPI) {
-        const ses = this.campaignSession || {
-          sessionId: 'LOCAL',
-          playerId: global.CampaignAPI.getOrCreatePlayerId(),
-        };
+      if (global.CampaignAPI && this.campaignSession) {
+        const ses = this.campaignSession;
         ses.completed = true;
         const totalTimeMs = Math.max(1000, Math.round((this.elapsed || 0) * 1000));
-        global.CampaignAPI.submitCompletedRun({
+        this._lastVictoryPayload = {
           sessionId: ses.sessionId,
           playerId: ses.playerId,
-          nickname: this.playerName || 'Hero',
+          nickname: this.playerName || 'Employee',
           totalTimeMs,
           xp: this.score,
           difficulty: this.difficulty,
@@ -1020,11 +1115,20 @@
           blueprintsCollected: this.purpleCorrect,
           bossDefeated: true,
           actsCompleted: 4
-        }).then((subRes) => {
+        };
+        this._savingVictory = true;
+        if (this.ui.setSubmissionSaving) this.ui.setSubmissionSaving();
+        global.CampaignAPI.submitCompletedRun(this._lastVictoryPayload).then((subRes) => {
+          this._savingVictory = false;
+          if (subRes && !subRes.ok && subRes.pending) {
+            this._startPendingRetryLoop();
+          }
           if (this.state === 'victory' && this.ui.showSubmissionRank) {
             this.ui.showSubmissionRank(subRes);
           }
         });
+      } else if (this.ui.showSubmissionRank) {
+        this.ui.showSubmissionRank({ ok: false, permanent: true, error: 'No active server session found for this run.' });
       }
     }
 
@@ -1293,6 +1397,9 @@
       if (newAct !== this.act) {
         const prevAct = this.act;
         this.act = newAct;
+        if (prevAct === 1 && newAct >= 2) {
+          this._reportAct1Complete();
+        }
         this.audio.setAct(newAct);
         this.audio.playStageClear();
         this._applyActVisuals(newAct);

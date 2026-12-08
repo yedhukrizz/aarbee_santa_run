@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
   <title>Secret Standings • Santa's Christmas Run | AARBEE Structures</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -194,6 +195,31 @@
       text-transform: uppercase;
       color: #cbd5e1;
     }
+    .lb-tools-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: center;
+      margin: 12px 0;
+    }
+    .lb-tool-group {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex: 1 1 260px;
+    }
+    .lb-my-rank-box {
+      background: rgba(250, 204, 21, 0.12);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #fef08a;
+      font-weight: 700;
+      text-align: left;
+    }
     @media (max-width: 720px) {
       .lb-podium { grid-template-columns: 1fr; }
     }
@@ -241,13 +267,29 @@
       </div>
 
       <div class="glass-card" id="lb-board-card" style="display:none;max-width:900px;">
-        <div class="tag-pill">🏆 TOP 20 CHAMPIONS</div>
+        <div class="tag-pill">🏆 AARBEE CHAMPIONS</div>
         <h2>AARBEE CHRISTMAS <span>STANDINGS</span></h2>
         <div class="lb-tabs" role="tablist">
           <button id="lb-tab-min" class="lb-tab-btn active" type="button" data-sort="min_runs">🎯 Minimum Runs</button>
           <button id="lb-tab-fast" class="lb-tab-btn" type="button" data-sort="fastest">⚡ Fastest Time</button>
         </div>
+
+        <div class="lb-tools-row">
+          <div class="lb-tool-group">
+            <input id="lb-search-input" type="text" placeholder="Search by employee name..." class="campaign-input" autocomplete="off" />
+            <button id="lb-search-clear" class="btn-secondary btn-compact" type="button" style="display:none;">Clear</button>
+          </div>
+          <div class="lb-tool-group" style="justify-content:flex-end;">
+            <input id="lb-myrank-id" type="text" inputmode="numeric" maxlength="4" placeholder="4-digit ID" class="campaign-input" style="max-width:130px;text-align:center;" autocomplete="off" />
+            <button id="lb-myrank-btn" class="btn-secondary btn-compact" type="button">My Rank</button>
+          </div>
+        </div>
+
+        <div id="lb-myrank-box" class="lb-my-rank-box" style="display:none;"></div>
         <div id="lb-rows" style="margin:10px 0;"></div>
+        <div id="lb-more-wrap" style="margin-top:12px;display:none;">
+          <button id="lb-load-more" class="btn-secondary" type="button">Load More</button>
+        </div>
       </div>
     </main>
   </div>
