@@ -323,6 +323,10 @@
           <span id="hud-gifts" class="stat-val">0 / 1062</span>
         </div>
         <div class="stat-block">
+          <span class="stat-label">BOOKS</span>
+          <span id="hud-books" class="stat-val" style="color:#e879f9;">0 / 8</span>
+        </div>
+        <div class="stat-block">
           <span class="stat-label">LIVES</span>
           <span id="hud-lives" class="stat-val lives-row"></span>
         </div>
@@ -513,37 +517,245 @@
 
   <!-- END / VICTORY / GAME OVER OVERLAY -->
   <canvas id="confetti-canvas" class="confetti-canvas"></canvas>
-  <div id="screen-end" class="overlay">
-    <div class="glass-card end-card">
-      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:6px;">
-        <div class="logo-badge small" style="margin-bottom:0;">
-          <img src="assets/aarbee-logo.png" alt="AARBEE Structures" />
+  <div id="screen-end" class="overlay end-screen-overlay">
+    <div class="end-bg-layer">
+      <img src="assets/ui-assets/end/end_bg.jpg" alt="AARBEE Structures Office" class="end-bg-img" />
+      <div class="end-bg-vignette"></div>
+    </div>
+
+    <div class="end-stage">
+      <!-- Left Column: Santa in Chair (shown on Victory) -->
+      <div class="end-hero-col">
+        <div class="end-santa-wrap">
+          <img src="assets/ui-assets/end/santa_chair.png" alt="Santa" class="end-santa-img" />
         </div>
-        <div id="end-status-pill" class="tag-pill" style="margin-bottom:0;">MISSION COMPLETE</div>
-      </div>
-      <div id="end-stars" class="end-stars"></div>
-      <h2 id="end-title">WELCOME TO AARBEE STRUCTURES HQ!</h2>
-      <p id="end-subtitle" class="subtitle"></p>
-      <div id="santa-thanks" class="santa-thanks-box"></div>
-      <div id="end-save-row" class="end-save-row">
-        <div id="end-rank-pill" class="end-rank-pill" style="display:none;"></div>
-        <button id="btn-retry-save" class="btn-secondary btn-compact" type="button" style="display:none;">↻ Retry Save</button>
       </div>
 
-      <div class="end-stats-grid">
-        <div class="end-stat"><span>SCORE</span><strong id="end-score">0</strong></div>
-        <div class="end-stat"><span>TIME</span><strong id="end-time">3:00</strong></div>
-        <div class="end-stat"><span>BEST</span><strong id="end-high">0</strong></div>
-        <div class="end-stat"><span>GIFTS</span><strong id="end-gifts">0</strong></div>
-        <div class="end-stat"><span>MONSTERS</span><strong id="end-enemies">0</strong></div>
-        <div class="end-stat"><span>MAX COMBO</span><strong id="end-combo">x1</strong></div>
-        <div class="end-stat purple-stat"><span>PURPLE BOOKS</span><strong id="end-purple-books">0</strong></div>
-        <div class="end-stat purple-stat"><span>STEEL ANSWERS</span><strong id="end-purple-answers">0 / 0</strong></div>
+      <!-- Right Side Frosted Glassmorphism Panel (for both Victory & Crash) -->
+      <div class="end-panel-col">
+        <div class="end-banner-text">
+          <h2 id="end-title" class="end-banner-title">Thank You!</h2>
+          <p id="end-status-pill" class="end-banner-sub">You helped Santa reach Aarbee!</p>
+        </div>
+
+        <p id="end-subtitle" class="end-dedication">Your skills and dedication made this Christmas even brighter!</p>
+        <div id="end-stars" class="end-stars-badge">⭐⭐⭐⭐⭐ (GRAND MASTER)</div>
+        <div id="santa-thanks" class="santa-thanks-box end-thanks-compact"></div>
+
+        <div id="end-save-row" class="end-save-row">
+          <div id="end-rank-pill" class="end-rank-pill" style="display:none;"></div>
+          <button id="btn-retry-save" class="btn-secondary btn-compact" type="button" style="display:none;">↻ Retry Save</button>
+        </div>
+
+        <div class="end-board-wrap">
+          <div class="end-stats-header-wrap">
+            <span>Your Stats</span>
+          </div>
+          <div class="end-candy-board">
+            <div class="end-board-rows">
+              <div class="end-board-row">
+                <span class="eb-label">🏆 Total Time</span>
+                <strong id="end-time" class="eb-val">00:00</strong>
+              </div>
+              <div class="end-board-row">
+                <span class="eb-label">💯 Score / Best</span>
+                <strong class="eb-val"><span id="end-score">0</span> <small>(Best: <span id="end-high">0</span>)</small></strong>
+              </div>
+              <div class="end-board-row">
+                <span class="eb-label">🎁 Gifts Collected</span>
+                <strong id="end-gifts" class="eb-val">0 / 1062</strong>
+              </div>
+              <div class="end-board-row">
+                <span class="eb-label">📘 Purple Books</span>
+                <strong class="eb-val"><span id="end-purple-books">0 / 8</span> <small>(Quiz: <span id="end-purple-answers">0 / 0</span>)</small></strong>
+              </div>
+              <div class="end-board-row">
+                <span class="eb-label">👾 Monsters / Combo</span>
+                <strong class="eb-val"><span id="end-enemies">0</span> <small>(x<span id="end-combo">1</span>)</small></strong>
+              </div>
+              <div class="end-board-row">
+                <span class="eb-label">❤️ Lives Left</span>
+                <strong id="end-lives" class="eb-val">3</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="end-cta-row">
+          <button id="btn-end-home" class="end-green-btn" type="button">
+            <span>🏠 Back to Menu</span>
+          </button>
+          <button id="btn-retry" class="btn-secondary end-retry-btn" type="button">PLAY AGAIN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECRET DEV MODE OVERLAY (Type 8553 anywhere to toggle) -->
+  <div id="dev-panel" class="dev-panel" aria-hidden="true">
+    <div class="dev-head">
+      <span>🛠️ DEV MODE (8553)</span>
+      <button id="btn-dev-close" type="button" title="Hide Dev Panel">✕</button>
+    </div>
+    <div class="dev-body">
+      <label class="dev-toggle">
+        <span>🛡️ Invincible Santa (God Mode)</span>
+        <input type="checkbox" id="dev-invincible" />
+      </label>
+      <div class="dev-row">
+        <span>⚡ Speed Multiplier: <strong id="dev-speed-val">1.0x</strong></span>
+        <input type="range" id="dev-speed" min="1" max="8" step="0.5" value="1" />
+      </div>
+      <div class="dev-btn-grid">
+        <button id="dev-warp-hq" type="button">🚀 Warp to HQ</button>
+        <button id="dev-cutscene-hq" type="button">🎬 HQ Cutscene</button>
+        <button id="dev-preview-win" type="button">🏆 Victory Screen</button>
+        <button id="dev-preview-lose" type="button">💀 Game Over</button>
+        <button id="dev-give-books" type="button">📘 8/8 Books</button>
+        <button id="dev-give-gifts" type="button">🎁 +1062 Gifts</button>
+      </div>
+      <div class="dev-subhead">ACT JUMP</div>
+      <div class="dev-act-row">
+        <button type="button" data-dev-act="1">Act 1</button>
+        <button type="button" data-dev-act="2">Act 2</button>
+        <button type="button" data-dev-act="3">Act 3</button>
+        <button type="button" data-dev-act="4">Act 4</button>
+      </div>
+      <div class="dev-subhead">GRAPHICS &amp; POST-FX COMPOSER</div>
+      <label class="dev-toggle">
+        <span>✨ Post-FX Composer</span>
+        <input type="checkbox" id="dev-postfx" checked />
+      </label>
+      <label class="dev-toggle">
+        <span>🌑 Soft Shadows</span>
+        <input type="checkbox" id="dev-shadows" checked />
+      </label>
+      <div class="dev-row">
+        <span>☀️ ToneMap Exposure: <strong id="dev-exp-val">0.96</strong></span>
+        <input type="range" id="dev-exposure" min="0.4" max="1.8" step="0.02" value="0.96" />
+      </div>
+      <div class="dev-row">
+        <span>🎞️ Post-FX Exposure: <strong id="dev-pfx-exp-val">0.92</strong></span>
+        <input type="range" id="dev-pfx-exp" min="0.4" max="1.6" step="0.02" value="0.92" />
+      </div>
+      <div class="dev-row">
+        <span>🎨 Saturation: <strong id="dev-sat-val">0.86</strong></span>
+        <input type="range" id="dev-sat" min="0.5" max="1.8" step="0.02" value="0.86" />
+      </div>
+      <div class="dev-row">
+        <span>💎 Vibrance: <strong id="dev-vib-val">0.40</strong></span>
+        <input type="range" id="dev-vib" min="0" max="1.0" step="0.02" value="0.4" />
+      </div>
+      <div class="dev-row">
+        <span>🌗 Contrast: <strong id="dev-con-val">1.20</strong></span>
+        <input type="range" id="dev-con" min="0.7" max="1.5" step="0.02" value="1.2" />
+      </div>
+      <div class="dev-row">
+        <span>🌟 Bloom Strength: <strong id="dev-bloom-val">0.04</strong></span>
+        <input type="range" id="dev-bloom" min="0" max="0.8" step="0.02" value="0.04" />
+      </div>
+      <div class="dev-row">
+        <span>💡 Bloom Threshold: <strong id="dev-bthresh-val">0.42</strong></span>
+        <input type="range" id="dev-bthresh" min="0.4" max="1.2" step="0.02" value="0.42" />
+      </div>
+      <div class="dev-row">
+        <span>🌤️ God Rays: <strong id="dev-godray-val">0.18</strong></span>
+        <input type="range" id="dev-godray" min="0" max="0.3" step="0.01" value="0.18" />
+      </div>
+      <div class="dev-row">
+        <span>🕳️ SSAO Occlusion: <strong id="dev-ssao-val">0.00</strong></span>
+        <input type="range" id="dev-ssao" min="0" max="0.4" step="0.01" value="0" />
+      </div>
+      <div class="dev-row">
+        <span>🪞 Road SSR: <strong id="dev-ssr-val">0.00</strong></span>
+        <input type="range" id="dev-ssr" min="0" max="0.35" step="0.01" value="0" />
+      </div>
+      <div class="dev-row">
+        <span>📷 DoF Blur Scale: <strong id="dev-dof-val">1.00</strong></span>
+        <input type="range" id="dev-dof" min="0" max="2.5" step="0.05" value="1.00" />
+      </div>
+      <div class="dev-row">
+        <span>🎯 DoF Focus Dist: <strong id="dev-focus-val">48</strong></span>
+        <input type="range" id="dev-focus" min="10" max="100" step="1" value="48" />
+      </div>
+      <div class="dev-row">
+        <span>🕶️ Vignette: <strong id="dev-vig-val">0.82</strong></span>
+        <input type="range" id="dev-vig" min="0" max="1.0" step="0.02" value="0.82" />
       </div>
 
-      <div class="btn-row end-actions">
-        <button id="btn-retry" class="btn-primary" type="button">PLAY AGAIN</button>
-        <button id="btn-end-home" class="btn-secondary" type="button">🏠 HOME</button>
+      <div class="dev-subhead">ADVANCED SHADERS &amp; CAMERA</div>
+      <div class="dev-row">
+        <span>🌈 Chromatic Aberration: <strong id="dev-ca-val">0.0105</strong></span>
+        <input type="range" id="dev-ca" min="0" max="0.015" step="0.0005" value="0.0105" />
+      </div>
+      <div class="dev-row">
+        <span>💥 Hit Distortion Scale: <strong id="dev-hitd-val">0.35</strong></span>
+        <input type="range" id="dev-hitd" min="0" max="2.0" step="0.05" value="0.35" />
+      </div>
+      <div class="dev-row">
+        <span>🌊 Normal Wave Distort: <strong id="dev-normd-val">0.0040</strong></span>
+        <input type="range" id="dev-normd" min="0" max="0.008" step="0.0002" value="0.004" />
+      </div>
+      <div class="dev-row">
+        <span>⭕ FX View Field: <strong id="dev-fxvf-val">0.65</strong></span>
+        <input type="range" id="dev-fxvf" min="0.2" max="1.2" step="0.05" value="0.65" />
+      </div>
+      <div class="dev-row">
+        <span>🌞 Sun Light: <strong id="dev-sun-val">1.75</strong></span>
+        <input type="range" id="dev-sun" min="0.2" max="2.8" step="0.05" value="1.75" />
+      </div>
+      <div class="dev-row">
+        <span>🌐 Hemisphere Fill: <strong id="dev-hemi-val">0.95</strong></span>
+        <input type="range" id="dev-hemi" min="0.1" max="1.8" step="0.05" value="0.95" />
+      </div>
+      <div class="dev-row">
+        <span>🌫️ Fog Density: <strong id="dev-fog-val">0.008</strong></span>
+        <input type="range" id="dev-fog" min="0" max="0.028" step="0.001" value="0.008" />
+      </div>
+      <div class="dev-row">
+        <span>🔭 Base FOV: <strong id="dev-fov-val">84</strong></span>
+        <input type="range" id="dev-fov" min="48" max="90" step="1" value="84" />
+      </div>
+      <div class="dev-row">
+        <span>🏔️ View Depth (Far): <strong id="dev-far-val">330</strong></span>
+        <input type="range" id="dev-far" min="100" max="420" step="10" value="330" />
+      </div>
+
+      <div class="dev-subhead">PERFORMANCE (<span id="dev-fps">60 FPS</span>)</div>
+      <div class="dev-row">
+        <span>🖥️ Pixel Ratio (DPR): <strong id="dev-dpr-val">1.75</strong></span>
+        <input type="range" id="dev-dpr" min="0.5" max="2.0" step="0.25" value="1.75" />
+      </div>
+      <label class="dev-toggle">
+        <span>❄️ Snow Particles</span>
+        <input type="checkbox" id="dev-snow" checked />
+      </label>
+
+      <div class="dev-subhead">GAMEPLAY VARIABLES</div>
+      <div class="dev-row">
+        <span>🏃 Base Run Speed: <strong id="dev-runspd-val">41</strong></span>
+        <input type="range" id="dev-runspd" min="20" max="75" step="1" value="41" />
+      </div>
+      <div class="dev-row">
+        <span>🦘 Jump Velocity: <strong id="dev-jumpv-val">19.2</strong></span>
+        <input type="range" id="dev-jumpv" min="10" max="26" step="0.4" value="19.2" />
+      </div>
+      <div class="dev-row">
+        <span>⬇️ Gravity: <strong id="dev-grav-val">55</strong></span>
+        <input type="range" id="dev-grav" min="20" max="70" step="1" value="55" />
+      </div>
+      <div class="dev-row">
+        <span>↔️ Lane Snappiness: <strong id="dev-lanesnap-val">240</strong></span>
+        <input type="range" id="dev-lanesnap" min="80" max="260" step="5" value="240" />
+      </div>
+      <div class="dev-row">
+        <span>🏁 Goal Distance: <strong id="dev-goal-val">5400</strong></span>
+        <input type="range" id="dev-goal" min="1200" max="8000" step="200" value="5400" />
+      </div>
+
+      <div class="dev-btn-grid">
+        <button id="dev-copy-preset" type="button">📋 MASTER COPY</button>
+        <button id="dev-reset-gfx" type="button">↺ Reset Defaults</button>
       </div>
     </div>
   </div>

@@ -721,6 +721,8 @@
 
       document.getElementById('hud-score').textContent = game.score.toLocaleString();
       document.getElementById('hud-gifts').textContent = `${game.gifts} / ${game.giftGoal || 1062}`;
+      const booksEl = document.getElementById('hud-books');
+      if (booksEl) booksEl.textContent = `${game.purpleCollected} / ${game.purpleGoal || 8}`;
       document.getElementById('hud-combo').textContent = `x${game.combo}`;
       document.getElementById('hud-combo').classList.toggle('hot', game.combo >= 5);
 
@@ -770,6 +772,14 @@
 
     showEndScreen(victory, game) {
       this.showScreen('end');
+      if (victory) this.startConfetti();
+      else this.stopConfetti();
+      const screenEnd = document.getElementById('screen-end');
+      if (screenEnd) screenEnd.classList.toggle('is-fail', !victory);
+      const bgImg = document.querySelector('#screen-end .end-bg-img');
+      if (bgImg) {
+        bgImg.src = victory ? 'assets/ui-assets/end/end_bg.jpg' : 'assets/ui-assets/end/crash_bg.jpg';
+      }
       const pName = game.playerName || 'Hero';
       const statusPill = document.getElementById('end-status-pill');
       if (statusPill) {
@@ -790,27 +800,45 @@
         }
       }
       document.getElementById('end-title').textContent = victory
-        ? `WELCOME TO AARBEE STRUCTURES HQ, ${pName.toUpperCase()}!`
-        : `GREAT EFFORT, ${pName.toUpperCase()}!`;
+        ? 'Thank You!'
+        : `Nice Try, ${pName}!`;
+      if (statusPill) {
+        statusPill.textContent = victory
+          ? `You helped Santa reach Aarbee!`
+          : `Reached Act ${game.act} — Try again!`;
+      }
+      const bookGoal = game.purpleGoal || 8;
+      const booksGot = game.purpleCollected || 0;
       document.getElementById('end-subtitle').textContent = victory
-        ? `Santa & ${pName} defeated The Steel Guardian and arrived at AARBEE Structures Corporate Office!`
-        : game.reachedBoss
-          ? `Fell battling The Steel Guardian outside AARBEE Structures HQ — start a new run to claim victory!`
-          : `Reached Act ${game.act} — Try again to defeat The Steel Guardian and reach AARBEE Structures HQ!`;
+        ? `Your skills and dedication made this Christmas even brighter!`
+        : `Reach AARBEE Structures HQ to unlock the grand celebration!`;
       document.getElementById('santa-thanks').textContent = victory
-        ? `🎅 "Ho Ho Ho, ${pName}! Thank you for guiding my Royal Chariot, conquering the Steel Guardian, and reaching AARBEE Structures HQ! Merry Christmas!"`
-        : `🎅 "Ho Ho Ho, ${pName}! Thanks for helping me brave the wilds! Let's team up again and make it all the way to AARBEE Structures HQ!"`;
+        ? `🎅 "Ho Ho Ho, ${pName}! Score: ${game.score.toLocaleString()} • Purple Books: ${booksGot}/${bookGoal}! Merry Christmas!"`
+        : `🎅 "Ho Ho Ho, ${pName}! Score: ${game.score.toLocaleString()} • Purple Books: ${booksGot}/${bookGoal}! Let's try again!"`;
       document.getElementById('end-score').textContent = game.score.toLocaleString();
       const mins = Math.floor(game.elapsed / 60);
       const secs = Math.floor(game.elapsed % 60);
-      document.getElementById('end-time').textContent = `${mins}:${secs.toString().padStart(2, '0')}`;
+      document.getElementById('end-time').textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
       document.getElementById('end-high').textContent = game.highScore.toLocaleString();
       document.getElementById('end-gifts').textContent = `${game.gifts} / ${game.giftGoal || 1062}`;
       document.getElementById('end-enemies').textContent = game.enemiesDefeated;
       document.getElementById('end-combo').textContent = `x${game.maxCombo}`;
-      document.getElementById('end-purple-books').textContent = game.purpleCollected;
-      document.getElementById('end-purple-answers').textContent = `${game.purpleCorrect} / ${game.purpleCollected}`;
-      const stars = victory ? (game.lives >= 3 ? '⭐⭐⭐' : game.lives === 2 ? '⭐⭐' : '⭐') : '❄️';
+      document.getElementById('end-purple-books').textContent = `${booksGot} / ${bookGoal}`;
+      document.getElementById('end-purple-answers').textContent = `${game.purpleCorrect} / ${booksGot}`;
+      const endLivesEl = document.getElementById('end-lives');
+      if (endLivesEl) endLivesEl.textContent = game.lives;
+
+      // Purple Books out of 8 directly affect the final star rating (up to 5 stars)!
+      let starCount = 1;
+      if (victory) {
+        const bookStars = booksGot >= 8 ? 3 : booksGot >= 5 ? 2 : booksGot >= 2 ? 1 : 0;
+        const lifeStars = game.lives >= 3 ? 2 : game.lives >= 1 ? 1 : 0;
+        starCount = Math.max(1, Math.min(5, bookStars + lifeStars));
+      } else {
+        starCount = booksGot >= 6 ? 2 : booksGot >= 3 ? 1 : 0;
+      }
+      const rankTitle = starCount === 5 ? 'GRAND MASTER' : starCount === 4 ? 'MASTER DETAILER' : starCount === 3 ? 'SENIOR ENGINEER' : starCount === 2 ? 'ENGINEER' : 'ROOKIE';
+      const stars = starCount > 0 ? `${'⭐'.repeat(starCount)} (${rankTitle})` : '❄️ (TRY AGAIN)';
       document.getElementById('end-stars').textContent = stars;
 
       const retryBtn = document.getElementById('btn-retry');
@@ -893,7 +921,7 @@
       canvas.classList.add('active');
       const ctx = canvas.getContext('2d');
       const colors = ['#facc15', '#38bdf8', '#ef4444', '#22c55e', '#a855f7', '#f472b6'];
-      this._confetti = Array.from({ length: 160 }, () => ({
+      this._confetti = Array.from({ length: 140 }, () => ({
         x: Math.random() * canvas.width,
         y: -Math.random() * canvas.height,
         w: 7 + Math.random() * 7,
@@ -904,10 +932,30 @@
         vr: (Math.random() - 0.5) * 0.16,
         col: colors[Math.floor(Math.random() * colors.length)]
       }));
+      this._victorySnow = Array.from({ length: 110 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: 2 + Math.random() * 4,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: 1.4 + Math.random() * 2.4,
+        alpha: 0.45 + Math.random() * 0.5
+      }));
       this._confettiActive = true;
       const tick = () => {
         if (!this._confettiActive) return;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const s of this._victorySnow) {
+          s.x += s.vx;
+          s.y += s.vy;
+          if (s.y > canvas.height + 10) {
+            s.y = -10;
+            s.x = Math.random() * canvas.width;
+          }
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+          ctx.fill();
+        }
         for (const p of this._confetti) {
           p.x += p.vx;
           p.y += p.vy;

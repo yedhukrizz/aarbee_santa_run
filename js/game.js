@@ -40,6 +40,8 @@
       this.enemiesDefeated = 0;
       this.purpleCollected = 0;
       this.purpleCorrect = 0;
+      this.purpleGoal = 8;
+      this.purpleSpawned = 0;
       this.combo = 1;
       this.comboTimer = 0;
       this.maxCombo = 1;
@@ -81,6 +83,20 @@
       this.runPhase = 0;
       this.cameraMode = 0; // 0 = chase, 1 = heroic low
       this.shakeTimer = 0;
+      this.shakeAmp = 0.3;
+      this.devMode = false;
+      this.devInvincible = false;
+      this.devSpeedMult = 1.0;
+      this.baseFov = 84;
+      this.gravity = 55;
+      this.jumpVel = 19.2;
+      this.baseRunSpeed = 41;
+      this.laneSnappiness = 240;
+      this.goalDistance = GOAL_DISTANCE;
+      this.hitDistortTimer = 0;
+      this._fpsFrames = 0;
+      this._fpsTimer = 0;
+      this._devBuffer = '';
 
       // Powerups
       this.powers = {
@@ -128,25 +144,25 @@
       const container = document.getElementById('game-container');
       this.scene = new THREE.Scene();
       this.scene.background = new THREE.Color(ACT_PALETTES[1].sky);
-      this.scene.fog = new THREE.FogExp2(ACT_PALETTES[1].fog, 0.011);
+      this.scene.fog = new THREE.FogExp2(ACT_PALETTES[1].fog, 0.008);
 
-      this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 220);
+      this.camera = new THREE.PerspectiveCamera(84, window.innerWidth / window.innerHeight, 0.1, 330);
       this.camera.position.set(0, 5.2, 9.5);
 
       this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       this.renderer.setSize(window.innerWidth, window.innerHeight);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.08;
+      this.renderer.toneMappingExposure = 0.96;
       container.appendChild(this.renderer.domElement);
 
       // Lighting
-      this.hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.85);
+      this.hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.95);
       this.scene.add(this.hemiLight);
 
-      this.dirLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+      this.dirLight = new THREE.DirectionalLight(0xfffbeb, 1.75);
       this.dirLight.position.set(22, 38, 18);
       this.dirLight.castShadow = true;
       this.dirLight.shadow.mapSize.width = 2048;
@@ -314,6 +330,15 @@
           return;
         }
 
+        // Secret Dev Mode Code: type 8553 anywhere
+        if (!isTyping && e.key >= '0' && e.key <= '9') {
+          this._devBuffer = (this._devBuffer + e.key).slice(-4);
+          if (this._devBuffer === '8553') {
+            this._devBuffer = '';
+            this._toggleDevMode();
+          }
+        }
+
         if (this.state === 'title' && e.code === 'Enter' && !isTyping) {
           this.start();
           return;
@@ -392,6 +417,239 @@
 
     setDifficulty(mode) {
       if (this.diffConfig[mode]) this.difficulty = mode;
+    }
+
+    _toggleDevMode() {
+      this.devMode = !this.devMode;
+      const panel = document.getElementById('dev-panel');
+      if (panel) {
+        panel.classList.toggle('active', this.devMode);
+        panel.setAttribute('aria-hidden', this.devMode ? 'false' : 'true');
+      }
+      if (!this._devBound) {
+        this._devBound = true;
+        this._bindDevControls();
+      }
+      this.audio.playPowerup();
+      this.ui.showFloatingText(this.devMode ? '🛠️ DEV MODE ACTIVATED (8553)' : 'DEV MODE HIDDEN', '#facc15');
+    }
+
+    _bindDevControls() {
+      const bind = (id, ev, fn) => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener(ev, fn);
+      };
+      bind('btn-dev-close', 'click', () => this._toggleDevMode());
+      bind('dev-invincible', 'change', (e) => {
+        this.devInvincible = !!e.target.checked;
+        this.ui.showFloatingText(this.devInvincible ? '🛡️ GOD MODE ON' : 'GOD MODE OFF', '#fde047');
+      });
+      bind('dev-speed', 'input', (e) => {
+        this.devSpeedMult = parseFloat(e.target.value) || 1;
+        const valEl = document.getElementById('dev-speed-val');
+        if (valEl) valEl.textContent = `${this.devSpeedMult.toFixed(1)}x`;
+      });
+      bind('dev-warp-hq', 'click', () => {
+        if (this.state !== 'playing') this.start();
+        this.state = 'playing';
+        this.ui.setCutscene(false);
+        this.worldDist = GOAL_DISTANCE - 140;
+        this.act = 4;
+        this._applyActVisuals(4);
+        this.ui.showFloatingText('🚀 WARPED TO HQ APPROACH!', '#38bdf8');
+      });
+      bind('dev-cutscene-hq', 'click', () => {
+        this._startEnteringHQ();
+        this.ui.showScreen('hud');
+      });
+      bind('dev-preview-win', 'click', () => {
+        if (this.score === 0) {
+          this.score = 18500;
+          this.elapsed = 102.35;
+          this.gifts = 1062;
+          this.purpleCollected = 8;
+          this.purpleCorrect = 7;
+          this.enemiesDefeated = 24;
+          this.maxCombo = 10;
+        }
+        this._triggerVictory();
+      });
+      bind('dev-preview-lose', 'click', () => {
+        this.state = 'gameover';
+        this.ui.showEndScreen(false, this);
+      });
+      bind('dev-give-books', 'click', () => {
+        this.purpleCollected = this.purpleGoal || 8;
+        this.purpleCorrect = this.purpleGoal || 8;
+        this.ui.updateHUD(this);
+        this.ui.showFloatingText('📘 8/8 PURPLE BOOKS GRANTED!', '#e879f9');
+      });
+      bind('dev-give-gifts', 'click', () => {
+        this.gifts += 1062;
+        this.score += 5000;
+        this.ui.updateHUD(this);
+        this.ui.showFloatingText('🎁 +1062 GIFTS!', '#4ade80');
+      });
+      document.querySelectorAll('[data-dev-act]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const act = parseInt(btn.getAttribute('data-dev-act'), 10) || 1;
+          this.act = act;
+          this._applyActVisuals(act);
+          this.ui.showFloatingText(`JUMPED TO ACT ${act}`, '#38bdf8');
+        });
+      });
+      bind('dev-postfx', 'change', (e) => {
+        if (this.composer) this.composer.enabled = !!e.target.checked;
+      });
+      bind('dev-shadows', 'change', (e) => {
+        this.renderer.shadowMap.enabled = !!e.target.checked;
+        this.dirLight.castShadow = !!e.target.checked;
+        this.scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; });
+      });
+
+      const bindSlider = (id, valId, digits, applyFn) => {
+        bind(id, 'input', (e) => {
+          const v = parseFloat(e.target.value);
+          const lbl = document.getElementById(valId);
+          if (lbl) lbl.textContent = digits === 0 ? String(Math.round(v)) : v.toFixed(digits);
+          applyFn(v);
+        });
+      };
+
+      bindSlider('dev-exposure', 'dev-exp-val', 2, (v) => { this.renderer.toneMappingExposure = v; });
+      bindSlider('dev-pfx-exp', 'dev-pfx-exp-val', 2, (v) => { if (this.composer) this.composer.uniforms.uExposure.value = v; });
+      bindSlider('dev-sat', 'dev-sat-val', 2, (v) => { if (this.composer) this.composer.uniforms.uSaturation.value = v; });
+      bindSlider('dev-vib', 'dev-vib-val', 2, (v) => { if (this.composer) this.composer.uniforms.uVibrance.value = v; });
+      bindSlider('dev-con', 'dev-con-val', 2, (v) => { if (this.composer) this.composer.uniforms.uContrast.value = v; });
+      bindSlider('dev-bloom', 'dev-bloom-val', 2, (v) => { if (this.composer) this.composer.uniforms.uBloomStrength.value = v; });
+      bindSlider('dev-bthresh', 'dev-bthresh-val', 2, (v) => { if (this.composer) this.composer.uniforms.uBloomThreshold.value = v; });
+      bindSlider('dev-godray', 'dev-godray-val', 2, (v) => { if (this.composer) this.composer.uniforms.uGodRayStrength.value = v; });
+      bindSlider('dev-ssao', 'dev-ssao-val', 2, (v) => { if (this.composer) this.composer.uniforms.uSsaoStrength.value = v; });
+      bindSlider('dev-ssr', 'dev-ssr-val', 2, (v) => { if (this.composer) this.composer.uniforms.uSsrStrength.value = v; });
+      bindSlider('dev-dof', 'dev-dof-val', 2, (v) => { if (this.composer) this.composer.uniforms.uDoFScale.value = v; });
+      bindSlider('dev-focus', 'dev-focus-val', 0, (v) => { if (this.composer) this.composer.uniforms.uFocusDist.value = v; });
+      bindSlider('dev-vig', 'dev-vig-val', 2, (v) => { if (this.composer) this.composer.uniforms.uVignette.value = v; });
+      bindSlider('dev-ca', 'dev-ca-val', 4, (v) => { if (this.composer) this.composer.uniforms.uChromatic.value = v; });
+      bindSlider('dev-hitd', 'dev-hitd-val', 2, (v) => { if (this.composer) this.composer.uniforms.uHitDistortScale.value = v; });
+      bindSlider('dev-normd', 'dev-normd-val', 4, (v) => { if (this.composer) this.composer.uniforms.uNormalDistortion.value = v; });
+      bindSlider('dev-fxvf', 'dev-fxvf-val', 2, (v) => { if (this.composer) this.composer.uniforms.uFxViewField.value = v; });
+      bindSlider('dev-sun', 'dev-sun-val', 2, (v) => { if (this.dirLight) this.dirLight.intensity = v; });
+      bindSlider('dev-hemi', 'dev-hemi-val', 2, (v) => { if (this.hemiLight) this.hemiLight.intensity = v; });
+      bindSlider('dev-fog', 'dev-fog-val', 3, (v) => { if (this.scene.fog) this.scene.fog.density = v; });
+      bindSlider('dev-fov', 'dev-fov-val', 0, (v) => {
+        this.baseFov = v;
+        this.camera.fov = v;
+        this.camera.updateProjectionMatrix();
+      });
+      bindSlider('dev-far', 'dev-far-val', 0, (v) => {
+        this.camera.far = v;
+        this.camera.updateProjectionMatrix();
+        if (this.composer) this.composer.uniforms.uFar.value = v;
+      });
+      bindSlider('dev-dpr', 'dev-dpr-val', 2, (v) => {
+        this.renderer.setPixelRatio(v);
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        if (this.composer) this.composer.setSize(window.innerWidth, window.innerHeight);
+      });
+      bind('dev-snow', 'change', (e) => {
+        if (this.weatherPoints) this.weatherPoints.visible = !!e.target.checked;
+      });
+      bindSlider('dev-runspd', 'dev-runspd-val', 0, (v) => { this.baseRunSpeed = v; });
+      bindSlider('dev-jumpv', 'dev-jumpv-val', 1, (v) => { this.jumpVel = v; });
+      bindSlider('dev-grav', 'dev-grav-val', 0, (v) => { this.gravity = v; });
+      bindSlider('dev-lanesnap', 'dev-lanesnap-val', 0, (v) => { this.laneSnappiness = v; });
+      bindSlider('dev-goal', 'dev-goal-val', 0, (v) => { this.goalDistance = v; });
+
+      bind('dev-copy-preset', 'click', () => {
+        const u = this.composer ? this.composer.uniforms : {};
+        const preset = {
+          graphics: {
+            toneMappingExposure: +this.renderer.toneMappingExposure.toFixed(2),
+            postFxEnabled: this.composer ? this.composer.enabled : false,
+            shadows: this.renderer.shadowMap.enabled,
+            postFxExposure: u.uExposure ? +u.uExposure.value.toFixed(2) : 0.92,
+            saturation: u.uSaturation ? +u.uSaturation.value.toFixed(2) : 1.16,
+            vibrance: u.uVibrance ? +u.uVibrance.value.toFixed(2) : 0.22,
+            contrast: u.uContrast ? +u.uContrast.value.toFixed(2) : 1.22,
+            bloomStrength: u.uBloomStrength ? +u.uBloomStrength.value.toFixed(2) : 0.04,
+            bloomThreshold: u.uBloomThreshold ? +u.uBloomThreshold.value.toFixed(2) : 0.42,
+            godRayStrength: u.uGodRayStrength ? +u.uGodRayStrength.value.toFixed(2) : 0.23,
+            ssaoStrength: u.uSsaoStrength ? +u.uSsaoStrength.value.toFixed(2) : 0,
+            ssrStrength: u.uSsrStrength ? +u.uSsrStrength.value.toFixed(2) : 0,
+            dofScale: u.uDoFScale ? +u.uDoFScale.value.toFixed(2) : 1,
+            dofFocusDist: u.uFocusDist ? +u.uFocusDist.value.toFixed(0) : 48,
+            vignette: u.uVignette ? +u.uVignette.value.toFixed(2) : 0.82,
+            chromaticAberration: u.uChromatic ? +u.uChromatic.value.toFixed(4) : 0.0035,
+            hitDistortScale: u.uHitDistortScale ? +u.uHitDistortScale.value.toFixed(2) : 1.0,
+            normalDistortion: u.uNormalDistortion ? +u.uNormalDistortion.value.toFixed(4) : 0,
+            fxViewField: u.uFxViewField ? +u.uFxViewField.value.toFixed(2) : 0.55,
+            sunLight: this.dirLight ? +this.dirLight.intensity.toFixed(2) : 1.75,
+            hemiLight: this.hemiLight ? +this.hemiLight.intensity.toFixed(2) : 0.85,
+            fogDensity: this.scene.fog ? +this.scene.fog.density.toFixed(3) : 0.008,
+            baseFov: this.baseFov,
+            viewDepthFar: this.camera.far
+          },
+          performance: {
+            pixelRatio: +this.renderer.getPixelRatio().toFixed(2),
+            snowParticles: this.weatherPoints ? this.weatherPoints.visible : true
+          },
+          gameplay: {
+            devSpeedMult: this.devSpeedMult,
+            baseRunSpeed: this.baseRunSpeed,
+            jumpVel: this.jumpVel,
+            gravity: this.gravity,
+            laneSnappiness: this.laneSnappiness,
+            goalDistance: this.goalDistance
+          }
+        };
+        const text = JSON.stringify(preset, null, 2);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text);
+        }
+        console.log('AARBEE MASTER PRESET:', text);
+        this.ui.showFloatingText('📋 MASTER PRESET COPIED!', '#4ade80');
+      });
+
+      bind('dev-reset-gfx', 'click', () => {
+        const defaults = {
+          'dev-exposure': 0.96,
+          'dev-pfx-exp': 0.92,
+          'dev-sat': 0.86,
+          'dev-vib': 0.4,
+          'dev-con': 1.2,
+          'dev-bloom': 0.04,
+          'dev-bthresh': 0.42,
+          'dev-godray': 0.18,
+          'dev-ssao': 0,
+          'dev-ssr': 0,
+          'dev-dof': 1.0,
+          'dev-focus': 48,
+          'dev-vig': 0.82,
+          'dev-ca': 0.0105,
+          'dev-hitd': 0.35,
+          'dev-normd': 0.004,
+          'dev-fxvf': 0.65,
+          'dev-sun': 1.75,
+          'dev-hemi': 0.95,
+          'dev-fog': 0.008,
+          'dev-fov': 84,
+          'dev-far': 330,
+          'dev-dpr': 1.75,
+          'dev-runspd': 41,
+          'dev-jumpv': 19.2,
+          'dev-grav': 55,
+          'dev-lanesnap': 240,
+          'dev-goal': 5400
+        };
+        Object.entries(defaults).forEach(([id, val]) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.value = val;
+            el.dispatchEvent(new Event('input'));
+          }
+        });
+        this.ui.showFloatingText('↺ PERMANENT DEFAULTS RESTORED', '#38bdf8');
+      });
     }
 
     async start(mode) {
@@ -484,6 +742,8 @@
       this.enemiesDefeated = 0;
       this.purpleCollected = 0;
       this.purpleCorrect = 0;
+      this.purpleGoal = 8;
+      this.purpleSpawned = 0;
       this.combo = 1;
       this.comboTimer = 0;
       this.maxCombo = 1;
@@ -653,10 +913,12 @@
     jump() {
       if (this.powers.jetpack > 0) return;
       if (this.isGrounded) {
-        this.vy = 16.8;
+        this.vy = this.jumpVel || 16.8;
         this.isGrounded = false;
         this.jumpBuffer = 0;
         this.slideTimer = 0;
+        this.shakeTimer = Math.max(this.shakeTimer, 0.14);
+        this.shakeAmp = 0.22;
         this.audio.playJump();
       } else {
         // Input Buffer: pressing jump right before landing triggers immediately on touchdown!
@@ -864,19 +1126,29 @@
         this.scene.add(veh);
         this.obstacles.push(veh);
       } else {
-        // Obstacle spawn (Stone-like w/ red glow + Speed-Up Ramps + Steel Trucks + Trenches!)
+        // Obstacle spawn (Rocks, Boulders, Fallen Trees + Animated Hazards: Falling Tree, Erupting Rock, Rolling Boulder, Ice Spikes)
         const obsTypes = this.act >= 2
-          ? ['low', 'high', 'tall', 'cart', 'trench', 'ridge', 'speed_ramp', 'speed_ramp', 'steel_truck']
-          : ['low', 'high', 'tall', 'trench', 'ridge', 'speed_ramp', 'speed_ramp', 'steel_truck'];
-        const ot = obsTypes[Math.floor(Math.random() * obsTypes.length)];
+          ? ['low', 'high', 'tall', 'rock', 'boulder', 'fallen_tree', 'cart', 'trench', 'ridge', 'speed_ramp', 'steel_truck']
+          : ['low', 'high', 'tall', 'rock', 'boulder', 'fallen_tree', 'trench', 'ridge', 'speed_ramp', 'steel_truck'];
+        const animRoll = Math.random();
+        const ot = animRoll < 0.12
+          ? 'falling_tree'
+          : animRoll < 0.22
+            ? 'erupting_rock'
+            : animRoll < 0.30
+              ? 'rolling_boulder'
+              : animRoll < 0.37
+                ? 'ice_spike_trap'
+                : obsTypes[Math.floor(Math.random() * obsTypes.length)];
         const obs = global.Builders.buildObstacle(ot, this.act, this.textures);
-        obs.position.set(laneX, 0, z);
-        obs.userData.baseX = laneX;
+        const obsX = ot === 'falling_tree' ? 0 : laneX;
+        obs.position.set(obsX, 0, z);
+        obs.userData.baseX = obsX;
         this.scene.add(obs);
         this.obstacles.push(obs);
 
         // Risk-Reward Coin Arcs over jumpable obstacles or under high arches!
-        if (ot === 'low' || ot === 'trench' || ot === 'ridge') {
+        if (ot === 'low' || ot === 'trench' || ot === 'ridge' || ot === 'rock' || ot === 'fallen_tree' || ot === 'falling_tree') {
           for (let a = -1; a <= 1; a++) {
             const cArc = global.Builders.buildCollectible('coin');
             cArc.position.set(laneX, a === 0 ? 3.1 : 2.35, z + a * 2.4);
@@ -909,9 +1181,10 @@
         this.collectibles.push(c);
       }
 
-      // Spawn Special Purple Blueprint at least 2 times per 45s stage!
-      if (this.purpleTimer <= 0) {
-        this.purpleTimer = 17 + Math.random() * 3;
+      // Guarantee all 8 Purple Books spawn evenly across the run!
+      if (this.purpleSpawned < this.purpleGoal && this.worldDist >= 320 + this.purpleSpawned * 620) {
+        this.purpleSpawned++;
+        this.purpleTimer = 14;
         const pLane = openLanes[Math.floor(Math.random() * openLanes.length)];
         const pb = global.Builders.buildCollectible('purple_blueprint');
         pb.position.set(LANE_X[pLane], 1.15, z - 6);
@@ -977,7 +1250,8 @@
     }
 
     _takeHit() {
-      if (this.invincibleTimer > 0 || this.powers.jetpack > 0) return;
+      if (this.devInvincible || this.invincibleTimer > 0 || this.powers.jetpack > 0) return;
+      this.hitDistortTimer = 0.55;
       if (this.powers.shield) {
         this.powers.shield = false;
         this.invincibleTimer = 1.4;
@@ -1055,7 +1329,8 @@
 
     _startEnteringHQ() {
       this.state = 'entering_hq';
-      this.hqAnimTimer = 3.5;
+      this.hqAnimTimer = 7.2;
+      this.hqStopped = false;
       this.ui.updateBossHUD(null);
       if (this.boss) {
         this.boss.dispose();
@@ -1063,7 +1338,7 @@
       }
       this.audio.setMusicContext('gameplay');
       this.audio.playVictory();
-      this.ui.setCutscene(true, 'AARBEE STRUCTURES HQ — Delivery Complete! Merry Christmas!');
+      this.ui.setCutscene(true, 'AARBEE STRUCTURES HQ — Grand Arrival! Everybody is cheering!');
       this.ui.startConfetti();
       if (this.composer) this.composer.setCutsceneDoF(true);
       if (!this.finishGate) {
@@ -1073,9 +1348,9 @@
       } else if (this.finishGate.position.z < -24) {
         this.finishGate.position.z = -18;
       }
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 6; i++) {
         this._spawnBurst(
-          new THREE.Vector3((Math.random() - 0.5) * 10, 6 + Math.random() * 5, -14),
+          new THREE.Vector3((Math.random() - 0.5) * 12, 6 + Math.random() * 5, -14),
           [0xfacc15, 0x38bdf8, 0xf472b6, 0x22c55e][i % 4],
           22
         );
@@ -1280,28 +1555,88 @@
       }
 
       if (this.state === 'entering_hq') {
-        // Completing Animation: Santa's Chariot glides into AARBEE Structures HQ!
+        // Multi-Angle Cutscene: Santa glides into AARBEE Structures HQ while crowd cheers, then stops & congratulates you!
         this.hqAnimTimer -= dt;
         this.playerRoot.position.x += (0 - this.playerRoot.position.x) * Math.min(1, dt * 6);
         this.playerRoot.position.y += (0 - this.playerRoot.position.y) * Math.min(1, dt * 6);
         this.playerRoot.rotation.z *= 0.9;
-        this.playerRoot.position.z -= 7.5 * dt;
         this.runPhase += dt * 16;
-        (this.convoy.userData.deerList || []).forEach((d, idx) => {
-          const ph = this.runPhase + idx * 0.65;
-          d.position.y = Math.abs(Math.sin(ph)) * 0.22;
-          d.userData.legFL.rotation.x = Math.sin(ph) * 0.7;
-          d.userData.legFR.rotation.x = Math.sin(ph + 0.4) * 0.7;
-          d.userData.legBL.rotation.x = -Math.sin(ph) * 0.7;
-          d.userData.legBR.rotation.x = -Math.sin(ph + 0.4) * 0.7;
-        });
+
+        // Animate cheering crowd jumping and waving!
+        if (this.finishGate && this.finishGate.userData && this.finishGate.userData.crowd) {
+          this.finishGate.userData.crowd.forEach((p) => {
+            const ph = this.runPhase * 0.8 + p.userData.phase;
+            p.position.y = Math.abs(Math.sin(ph)) * 0.42;
+            p.userData.armL.rotation.z = -0.35 - Math.sin(ph * 1.4) * 0.65;
+            p.userData.armR.rotation.z = 0.35 + Math.sin(ph * 1.4) * 0.65;
+          });
+        }
+
+        const gateZ = this.finishGate ? this.finishGate.position.z : -18;
+        const stopZ = gateZ - 8;
+
+        if (this.hqAnimTimer > 2.6) {
+          // Run forward onto the red carpet
+          this.playerRoot.position.z = Math.max(stopZ, this.playerRoot.position.z - 6.8 * dt);
+          (this.convoy.userData.deerList || []).forEach((d, idx) => {
+            const ph = this.runPhase + idx * 0.65;
+            d.position.y = Math.abs(Math.sin(ph)) * 0.22;
+            d.userData.legFL.rotation.x = Math.sin(ph) * 0.7;
+            d.userData.legFR.rotation.x = Math.sin(ph + 0.4) * 0.7;
+            d.userData.legBL.rotation.x = -Math.sin(ph) * 0.7;
+            d.userData.legBR.rotation.x = -Math.sin(ph + 0.4) * 0.7;
+          });
+        } else {
+          // Santa stops in front of HQ & turns to congratulate the player!
+          if (!this.hqStopped) {
+            this.hqStopped = true;
+            this.ui.setCutscene(
+              true,
+              `🎅 "HO HO HO! Congrats ${this.playerName}! Score: ${this.score.toLocaleString()} • Books: ${this.purpleCollected}/${this.purpleGoal}!"`
+            );
+          }
+          (this.convoy.userData.deerList || []).forEach((d) => {
+            d.position.y *= 0.88;
+            d.userData.legFL.rotation.x *= 0.85;
+            d.userData.legFR.rotation.x *= 0.85;
+            d.userData.legBL.rotation.x *= 0.85;
+            d.userData.legBR.rotation.x *= 0.85;
+          });
+        }
+
         // Santa waves both arms in triumph!
-        this.santa.userData.armL.rotation.x = -2.35;
-        this.santa.userData.armR.rotation.x = -2.35;
-        this.camera.position.x += (0 - this.camera.position.x) * dt * 4;
-        this.camera.position.y += (4.8 - this.camera.position.y) * dt * 4;
-        this.camera.position.z += (this.playerRoot.position.z + 10.5 - this.camera.position.z) * dt * 4;
-        this.camera.lookAt(0, 3.2, this.playerRoot.position.z - 14);
+        const wave = Math.sin(this.runPhase * 0.6) * 0.35;
+        this.santa.userData.armL.rotation.x = -2.35 + wave;
+        this.santa.userData.armR.rotation.x = -2.35 - wave;
+
+        // 3 Distinct Camera Angles across the 7.2s Cutscene!
+        if (this.hqAnimTimer > 4.8) {
+          // Angle 1: Low heroic front-quarter tracking shot under the gate
+          this.camera.position.x += (-3.5 - this.camera.position.x) * dt * 3.5;
+          this.camera.position.y += (3.2 - this.camera.position.y) * dt * 3.5;
+          this.camera.position.z += (this.playerRoot.position.z + 9.5 - this.camera.position.z) * dt * 4;
+          this.camera.lookAt(0, 3.0, this.playerRoot.position.z - 12);
+        } else if (this.hqAnimTimer > 2.6) {
+          // Angle 2: Sweeping overhead crane angle showing cheering crowd & HQ
+          this.camera.position.x += (9.5 - this.camera.position.x) * dt * 3.0;
+          this.camera.position.y += (8.8 - this.camera.position.y) * dt * 3.0;
+          this.camera.position.z += (this.playerRoot.position.z + 4.0 - this.camera.position.z) * dt * 3.0;
+          this.camera.lookAt(0, 2.5, this.playerRoot.position.z - 6);
+        } else {
+          // Angle 3: Close-up front-facing congratulation angle!
+          this.camera.position.x += (2.2 - this.camera.position.x) * dt * 3.8;
+          this.camera.position.y += (2.8 - this.camera.position.y) * dt * 3.8;
+          this.camera.position.z += (this.playerRoot.position.z - 6.8 - this.camera.position.z) * dt * 3.8;
+          this.camera.lookAt(0, 1.8, this.playerRoot.position.z);
+        }
+
+        if (Math.random() < 0.08) {
+          this._spawnBurst(
+            new THREE.Vector3((Math.random() - 0.5) * 14, 7 + Math.random() * 5, gateZ - 4),
+            [0xfacc15, 0x38bdf8, 0xf472b6, 0x22c55e][Math.floor(Math.random() * 4)],
+            12
+          );
+        }
         this._updateParticles(dt);
         this._renderScene(now * 0.001);
         if (this.hqAnimTimer <= 0) {
@@ -1311,6 +1646,23 @@
       }
 
       if (this.state === 'victory' || this.state === 'gameover') {
+        if (this.state === 'victory' && this.finishGate && this.finishGate.userData && this.finishGate.userData.crowd) {
+          this.runPhase += dt * 12;
+          this.finishGate.userData.crowd.forEach((p) => {
+            const ph = this.runPhase * 0.8 + p.userData.phase;
+            p.position.y = Math.abs(Math.sin(ph)) * 0.35;
+            p.userData.armL.rotation.z = -0.35 - Math.sin(ph * 1.4) * 0.6;
+            p.userData.armR.rotation.z = 0.35 + Math.sin(ph * 1.4) * 0.6;
+          });
+          const wave = Math.sin(this.runPhase * 0.6) * 0.35;
+          this.santa.userData.armL.rotation.x = -2.35 + wave;
+          this.santa.userData.armR.rotation.x = -2.35 - wave;
+          const orb = now * 0.0004;
+          this.camera.position.x = Math.sin(orb) * 6.5;
+          this.camera.position.y = 3.4;
+          this.camera.position.z = this.playerRoot.position.z - 7.5 + Math.cos(orb) * 2.0;
+          this.camera.lookAt(0, 2.0, this.playerRoot.position.z);
+        }
         this._updateParticles(dt);
         this._renderScene(now * 0.001);
         return;
@@ -1382,7 +1734,7 @@
       // --- PLAYING STATE ---
       this.purpleTimer -= dt;
       if (this.worldDist >= GOAL_DISTANCE) {
-        this._startBossFight();
+        this._startEnteringHQ();
         this._renderScene(now * 0.001);
         return;
       }
@@ -1391,7 +1743,7 @@
       const prog = this.worldDist / GOAL_DISTANCE;
       if (!this.bossApproachWarned && prog >= 0.9) {
         this.bossApproachWarned = true;
-        this.ui.showFloatingText('⚠️ STEEL GUARDIAN AHEAD!', '#f97316');
+        this.ui.showFloatingText('🏢 AARBEE STRUCTURES HQ AHEAD!', '#38bdf8');
       }
       const newAct = Math.min(4, Math.floor(prog * 4) + 1);
       if (newAct !== this.act) {
@@ -1410,8 +1762,8 @@
         this._spawnCollectRing(new THREE.Vector3(this.playerRoot.position.x, 1.2, 0), 0x38bdf8);
       }
 
-      // Faster Initial Run Speed (38 -> 72) + 3-Stage Nitro + Speed-Up Ramps!
-      let speed = (38 + prog * 34) * cfg.speedMult;
+      // Faster Initial Run Speed + 3-Stage Nitro + Speed-Up Ramps + Dev Speed Multiplier!
+      let speed = ((this.baseRunSpeed || 38) + prog * 34) * cfg.speedMult * (this.devSpeedMult || 1.0);
       if (this.powers.jetpack > 0) speed += 14;
       if (this.rampBoostTimer > 0) {
         this.rampBoostTimer -= dt;
@@ -1455,7 +1807,46 @@
         o.position.z += (speed + extraZ) * dt;
         const bx = o.userData.baseX !== undefined ? o.userData.baseX : o.position.x;
         o.position.x = bx + this._getCurveX(o.position.z);
-        if (Math.abs(o.position.z) < 0.95 && Math.abs(bx - px) < 1.15) {
+
+        // Animate 3-Road Falling Tree crashing across all 3 lanes!
+        if (o.userData.isFallingTree && o.userData.pivot && o.position.z > -58) {
+          o.userData.fallProgress = Math.min(1, o.userData.fallProgress + dt * 1.45);
+          const ease = o.userData.fallProgress * o.userData.fallProgress;
+          o.userData.pivot.rotation.z = ease * (Math.PI * 0.485);
+          if (o.userData.fallProgress >= 1 && !o.userData.crashed) {
+            o.userData.crashed = true;
+            this.shakeTimer = Math.max(this.shakeTimer, 0.24);
+            this.shakeAmp = 0.28;
+            this._spawnBurst(new THREE.Vector3(0, 0.6, o.position.z), 0x78350f, 14);
+          }
+        }
+
+        // Animate Rock / Ice Spikes erupting from underground with screen shake!
+        if (o.userData.isEruptingRock && o.userData.pivot && o.position.z > -56) {
+          o.userData.eruptProgress = Math.min(1, o.userData.eruptProgress + dt * 2.2);
+          const easeOut = 1 - Math.pow(1 - o.userData.eruptProgress, 3);
+          o.userData.pivot.position.y = -2.6 * (1 - easeOut);
+          if (!o.userData.erupted && o.userData.eruptProgress > 0.25) {
+            o.userData.erupted = true;
+            this.shakeTimer = Math.max(this.shakeTimer, 0.28);
+            this.shakeAmp = 0.36;
+            this._spawnBurst(new THREE.Vector3(bx, 0.6, o.position.z), o.userData.kind === 'ice_spike_trap' ? 0x38bdf8 : 0x64748b, 14);
+          }
+        }
+
+        // Animate Rolling Boulder tumbling across lanes!
+        if (o.userData.isRollingBoulder && o.userData.rollMesh) {
+          o.userData.rollMesh.rotation.x += dt * 7.5;
+          o.userData.rollMesh.rotation.z -= o.userData.rollDir * dt * 3.5;
+          o.userData.baseX += o.userData.rollDir * dt * 2.6;
+          if (o.userData.baseX > 3.6 || o.userData.baseX < -3.6) {
+            o.userData.rollDir *= -1;
+            o.userData.baseX = Math.max(-3.6, Math.min(3.6, o.userData.baseX));
+          }
+        }
+
+        const hitHalfW = o.userData.isFallingTree ? 4.4 : 1.15;
+        if (Math.abs(o.position.z) < 0.95 && Math.abs(bx - px) < hitHalfW) {
           if (o.userData.isSpeedRamp && this.isGrounded) {
             this.rampBoostTimer = 1.6;
             this.score += 200 * mult;
@@ -1468,6 +1859,22 @@
             this.audio.playJump();
             this.ui.showFloatingText('RIDGE BOOST! +100', '#38bdf8');
           } else if (!o.userData.isLaunchRamp && !o.userData.isSpeedRamp && playerMaxY > o.userData.minY && playerMinY < o.userData.maxY) {
+            // Hoop / Jump & land on top of an obstacle -> Break animation with shatter effect!
+            const canBreak = o.userData.breakable || o.userData.kind === 'low' || o.userData.kind === 'tall' || o.userData.kind === 'cart';
+            if (canBreak && this.vy < -1.5 && playerMinY >= o.userData.maxY - 0.85) {
+              this.vy = 13.0;
+              this.isGrounded = false;
+              this.shakeTimer = Math.max(this.shakeTimer, 0.28);
+              this.shakeAmp = 0.34;
+              this._spawnBurst(o.position.clone().add(new THREE.Vector3(0, 0.8, 0)), 0xfbbf24, 20);
+              this._spawnBurst(o.position.clone().add(new THREE.Vector3(0, 0.5, 0)), 0x78350f, 14);
+              this.score += Math.round(200 * mult);
+              this.audio.playSlam();
+              this.ui.showFloatingText(`SMASH! +${Math.round(200 * mult)}`, '#facc15');
+              this.scene.remove(o);
+              this.obstacles.splice(i, 1);
+              continue;
+            }
             this._takeHit();
           } else if (!o.userData.nearMissed && !o.userData.isLaunchRamp && !o.userData.isSpeedRamp) {
             o.userData.nearMissed = true;
@@ -1611,7 +2018,7 @@
       // Lane movement & Chariot Suspension
       this.playerRoot.rotation.y = 0;
       const dx = this.targetX - this.playerRoot.position.x;
-      this.laneVel += (dx * 165 - this.laneVel * 22) * dt;
+      this.laneVel += (dx * (this.laneSnappiness || 165) - this.laneVel * 22) * dt;
       this.playerRoot.position.x += this.laneVel * dt;
       const targetRoll = -this.laneVel * 0.018;
       this.suspRoll += (targetRoll - this.suspRoll) * Math.min(1, dt * 15);
@@ -1641,12 +2048,17 @@
         this.vy = 0;
         this.isGrounded = false;
       } else {
-        this.vy -= 44 * dt;
+        this.vy -= (this.gravity || 44) * dt;
         this.playerY += this.vy * dt;
         if (this.playerY <= 0) {
+          const wasAirborne = !this.isGrounded;
           this.playerY = 0;
           this.vy = 0;
           this.isGrounded = true;
+          if (wasAirborne) {
+            this.shakeTimer = Math.max(this.shakeTimer, 0.22);
+            this.shakeAmp = this.isSlamming ? 0.48 : 0.28;
+          }
           if (this.isSlamming) {
             this.isSlamming = false;
             this._triggerSlamShockwave();
@@ -1833,15 +2245,17 @@
       this._updateParticles(dt);
 
       // Camera follow & FOV warp
-      const targetFov = this.dashTimer > 0 ? 78 : (this.powers.jetpack > 0 ? 74 : 62 + (this.act - 1) * 1.5);
+      const baseF = this.baseFov || 62;
+      const targetFov = this.dashTimer > 0 ? baseF + 16 : (this.powers.jetpack > 0 ? baseF + 12 : baseF + (this.act - 1) * 1.5);
       this.camera.fov += (targetFov - this.camera.fov) * dt * 5;
       this.camera.updateProjectionMatrix();
 
       const camY = this.cameraMode === 0 ? 7.4 + this.playerY * 0.55 : 4.2 + this.playerY * 0.65;
       const camZ = this.cameraMode === 0 ? 10.6 : 8.2;
       const shakeAllow = this.audio && this.audio.reducedMotion ? 0 : 1;
-      const shakeX = this.shakeTimer > 0 ? (Math.random() - 0.5) * 0.45 * shakeAllow : 0;
-      const shakeY = this.shakeTimer > 0 ? (Math.random() - 0.5) * 0.45 * shakeAllow : 0;
+      const amp = this.shakeAmp || 0.35;
+      const shakeX = this.shakeTimer > 0 ? (Math.random() - 0.5) * amp * shakeAllow : 0;
+      const shakeY = this.shakeTimer > 0 ? (Math.random() - 0.5) * amp * shakeAllow : 0;
 
       this.camera.position.x += (this.playerRoot.position.x * 0.55 - this.camera.position.x) * Math.min(1, dt * 8) + shakeX;
       this.camera.position.y += (camY - this.camera.position.y) * Math.min(1, dt * 8) + shakeY;
@@ -2067,8 +2481,27 @@
     }
 
     _renderScene(time) {
-      if (this.composer) this.composer.render(time);
-      else this.renderer.render(this.scene, this.camera);
+      // Update Hit Distortion decay & Dev FPS readout
+      if (this.hitDistortTimer > 0) {
+        this.hitDistortTimer = Math.max(0, this.hitDistortTimer - 0.016);
+      }
+      if (this.composer) {
+        this.composer.uniforms.uHitDistortion.value = this.hitDistortTimer / 0.55;
+        this.composer.render(time);
+      } else {
+        this.renderer.render(this.scene, this.camera);
+      }
+      if (this.devMode) {
+        this._fpsFrames++;
+        const nowMs = performance.now();
+        if (nowMs - this._fpsTimer >= 500) {
+          const fps = Math.round((this._fpsFrames * 1000) / (nowMs - this._fpsTimer));
+          const fpsEl = document.getElementById('dev-fps');
+          if (fpsEl) fpsEl.textContent = `${fps} FPS`;
+          this._fpsFrames = 0;
+          this._fpsTimer = nowMs;
+        }
+      }
     }
 
     _updateParticles(dt) {

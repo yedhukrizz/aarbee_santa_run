@@ -209,38 +209,42 @@
     const g = new THREE.Group();
     const stoneMap = textures ? textures.stoneBrick : null;
     if (type === 'low') {
-      const bar = box(2.6, 0.85, 0.78, 0x475569, { map: stoneMap, roughness: 0.85, emissive: 0x7f1d1d, emissiveIntensity: 0.38 });
-      bar.position.y = 0.55;
-      const redCore = box(2.66, 0.16, 0.82, 0xef4444, { emissive: 0xdc2626, emissiveIntensity: 0.85 });
-      redCore.position.y = 0.55;
-      const cap = box(2.72, 0.2, 0.86, 0x334155, { roughness: 0.9 });
-      cap.position.y = 0.98;
-      const postL = box(0.32, 1.12, 0.84, 0x1e293b, { emissive: 0x450a0a, emissiveIntensity: 0.35 });
-      postL.position.set(-1.18, 0.56, 0);
-      const postR = box(0.32, 1.12, 0.84, 0x1e293b, { emissive: 0x450a0a, emissiveIntensity: 0.35 });
-      postR.position.set(1.18, 0.56, 0);
-      g.add(bar, redCore, cap, postL, postR);
-      g.userData = { kind: 'low', width: 2.4, height: 1.1, minY: 0, maxY: 1.1 };
+      // Low Craggy Rock Barrier (replaces brick)
+      const r1 = box(2.5, 0.78, 1.05, 0x475569, { roughness: 0.92 });
+      r1.position.y = 0.39;
+      const r2 = box(1.55, 0.55, 0.85, 0x64748b, { roughness: 0.9 });
+      r2.position.set(-0.45, 0.82, 0);
+      r2.rotation.z = -0.15;
+      const r3 = box(1.15, 0.45, 0.75, 0x334155, { roughness: 0.94 });
+      r3.position.set(0.65, 0.76, 0.05);
+      r3.rotation.z = 0.18;
+      const top = box(2.3, 0.18, 0.85, act === 1 ? 0xf1f5f9 : 0x4d7c0f);
+      top.position.y = 1.05;
+      g.add(r1, r2, r3, top);
+      g.userData = { kind: 'low', width: 2.4, height: 1.1, minY: 0, maxY: 1.1, breakable: true };
     } else if (type === 'high') {
-      const legL = box(0.42, 3.3, 0.68, 0x475569, { map: stoneMap, emissive: 0x450a0a, emissiveIntensity: 0.35 });
-      legL.position.set(-1.35, 1.65, 0);
-      const legR = box(0.42, 3.3, 0.68, 0x475569, { map: stoneMap, emissive: 0x450a0a, emissiveIntensity: 0.35 });
-      legR.position.set(1.35, 1.65, 0);
-      const beam = box(3.1, 1.55, 0.92, 0x334155, { map: stoneMap, emissive: 0x7f1d1d, emissiveIntensity: 0.42 });
-      beam.position.y = 2.45;
-      const trim = box(3.16, 0.2, 0.96, 0xef4444, { emissive: 0xdc2626, emissiveIntensity: 0.8 });
-      trim.position.y = 1.75;
-      g.add(legL, legR, beam, trim);
+      // Natural Stone Rock Arch (slide under!)
+      const legL = box(0.62, 3.2, 0.9, 0x475569, { roughness: 0.92 });
+      legL.position.set(-1.35, 1.6, 0);
+      const legR = box(0.62, 3.2, 0.9, 0x475569, { roughness: 0.92 });
+      legR.position.set(1.35, 1.6, 0);
+      const beam = box(3.3, 1.45, 1.15, 0x64748b, { roughness: 0.9 });
+      beam.position.y = 2.5;
+      const cap = box(3.1, 0.32, 1.05, act === 1 ? 0xf8fafc : 0x4d7c0f);
+      cap.position.y = 3.28;
+      g.add(legL, legR, beam, cap);
       g.userData = { kind: 'high', width: 2.5, minY: 1.55, maxY: 3.3 };
     } else if (type === 'tall') {
-      const base = box(2.35, 2.8, 2.15, 0x475569, { map: stoneMap, roughness: 0.85, emissive: 0x7f1d1d, emissiveIntensity: 0.38 });
-      base.position.y = 1.4;
-      const band = box(2.45, 0.26, 2.25, 0xef4444, { emissive: 0xdc2626, emissiveIntensity: 0.85 });
-      band.position.y = 1.45;
-      const cap = box(2.6, 0.65, 2.4, 0x1e293b, { emissive: 0x450a0a, emissiveIntensity: 0.4 });
-      cap.position.y = 3.05;
-      g.add(base, band, cap);
-      g.userData = { kind: 'tall', width: 2.3, minY: 0, maxY: 3.4 };
+      // Tall Craggy Rock Monolith (replaces brick)
+      const base = box(2.35, 2.2, 2.1, 0x475569, { roughness: 0.92 });
+      base.position.y = 1.1;
+      const mid = box(1.85, 1.1, 1.75, 0x64748b, { roughness: 0.9 });
+      mid.position.set(0.1, 2.45, 0);
+      mid.rotation.z = 0.08;
+      const cap = box(1.5, 0.45, 1.45, act === 1 ? 0xf8fafc : 0x65a30d);
+      cap.position.y = 3.15;
+      g.add(base, mid, cap);
+      g.userData = { kind: 'tall', width: 2.3, minY: 0, maxY: 3.4, breakable: true };
     } else if (type === 'speed_ramp') {
       // Glowing Cyan/Gold Speed-Up Ramp!
       const base = box(2.75, 0.22, 3.4, 0x0f172a, { metalness: 0.7 });
@@ -315,6 +319,141 @@
       w2.position.set(0, 0.28, -1.5);
       g.add(cab, windshield, bed, flag, headL, headR, w1, w2);
       g.userData = { kind: 'steel_truck', width: 2.2, minY: 0, maxY: 1.85, speedZ: 9 };
+    } else if (type === 'rock') {
+      // Craggy Rock Cluster
+      const r1 = box(2.1, 1.05, 1.6, 0x64748b, { map: stoneMap, roughness: 0.9 });
+      r1.position.y = 0.52;
+      const r2 = box(1.35, 0.85, 1.2, 0x475569, { roughness: 0.92 });
+      r2.position.set(0.35, 1.05, -0.1);
+      r2.rotation.z = 0.18;
+      const cap = box(1.5, 0.24, 1.25, act === 1 ? 0xf8fafc : 0x4d7c0f);
+      cap.position.set(0.25, 1.5, -0.1);
+      g.add(r1, r2, cap);
+      g.userData = { kind: 'rock', width: 2.1, minY: 0, maxY: 1.45, breakable: true };
+    } else if (type === 'boulder') {
+      // Heavy Boulder
+      const bMain = box(2.3, 1.75, 2.0, 0x475569, { map: stoneMap, roughness: 0.88 });
+      bMain.position.y = 0.88;
+      const bMid = box(2.55, 1.15, 2.25, 0x64748b, { roughness: 0.9 });
+      bMid.position.y = 0.88;
+      const bTop = box(1.65, 0.45, 1.5, act === 1 ? 0xf1f5f9 : 0x65a30d);
+      bTop.position.y = 1.85;
+      g.add(bMain, bMid, bTop);
+      g.userData = { kind: 'boulder', width: 2.35, minY: 0, maxY: 1.85, breakable: true };
+    } else if (type === 'fallen_tree') {
+      // Fallen Tree Trunk across a lane
+      const log = box(2.8, 0.92, 0.95, 0x78350f, { roughness: 0.92 });
+      log.position.y = 0.48;
+      const bark = box(2.86, 0.35, 1.0, 0x451a03, { roughness: 0.95 });
+      bark.position.y = 0.48;
+      const branch = box(0.65, 0.65, 0.35, act === 2 ? 0xf472b6 : 0x15803d);
+      branch.position.set(-0.85, 1.05, 0.2);
+      const snowCap = box(2.4, 0.18, 0.72, act === 1 ? 0xf8fafc : 0x22c55e);
+      snowCap.position.y = 0.98;
+      g.add(log, bark, branch, snowCap);
+      g.userData = { kind: 'fallen_tree', width: 2.6, minY: 0, maxY: 1.1, breakable: true };
+    } else if (type === 'falling_tree') {
+      // 3-Road Animated Falling Tree! Starts upright on the side and crashes across all 3 lanes!
+      const pivot = new THREE.Group();
+      pivot.position.set(4.8, 0, 0);
+      const trunk = box(1.05, 9.6, 1.05, 0x78350f, { roughness: 0.92 });
+      trunk.position.y = 4.8;
+      const foliage1 = box(3.4, 2.8, 3.0, act === 2 ? 0xf472b6 : 0x15803d);
+      foliage1.position.y = 6.8;
+      const foliage2 = box(2.5, 2.4, 2.3, act === 1 ? 0xf8fafc : 0x22c55e);
+      foliage2.position.y = 8.8;
+      pivot.add(trunk, foliage1, foliage2);
+      g.add(pivot);
+      g.userData = {
+        kind: 'falling_tree',
+        isFallingTree: true,
+        pivot,
+        fallProgress: 0,
+        crashed: false,
+        width: 8.8,
+        minY: 0,
+        maxY: 1.15,
+        breakable: true
+      };
+    } else if (type === 'erupting_rock') {
+      // Animated Rock Erupting from the Ground with Screen Shake!
+      const crack = box(2.6, 0.1, 2.6, 0xf97316, { emissive: 0xea580c, emissiveIntensity: 1.1, castShadow: false });
+      crack.position.y = 0.05;
+      const pivot = new THREE.Group();
+      pivot.position.y = -2.6; // Starts buried underground
+      const rMain = box(2.1, 1.95, 1.95, 0x475569, { roughness: 0.9 });
+      rMain.position.y = 0.98;
+      const rPeak = box(1.35, 0.9, 1.3, 0x64748b, { roughness: 0.88 });
+      rPeak.position.set(0, 2.05, 0);
+      rPeak.rotation.y = Math.PI / 4;
+      pivot.add(rMain, rPeak);
+      g.add(crack, pivot);
+      g.userData = {
+        kind: 'erupting_rock',
+        isEruptingRock: true,
+        pivot,
+        eruptProgress: 0,
+        erupted: false,
+        width: 2.2,
+        minY: 0,
+        maxY: 2.2,
+        breakable: true
+      };
+    } else if (type === 'rolling_boulder') {
+      // Animated Rolling Boulder that rumbles across lanes!
+      const rollMesh = new THREE.Group();
+      rollMesh.position.y = 1.05;
+      const b1 = box(1.9, 1.9, 1.9, 0x475569, { roughness: 0.9 });
+      const b2 = box(1.6, 1.6, 1.6, 0x64748b, { roughness: 0.88 });
+      b2.rotation.set(0.7, 0.7, 0);
+      const b3 = box(1.3, 2.1, 1.3, act === 1 ? 0xe2e8f0 : 0x4d7c0f);
+      b3.rotation.z = Math.PI / 4;
+      rollMesh.add(b1, b2, b3);
+      g.add(rollMesh);
+      g.userData = {
+        kind: 'rolling_boulder',
+        isRollingBoulder: true,
+        rollMesh,
+        rollDir: Math.random() < 0.5 ? -1 : 1,
+        width: 2.1,
+        minY: 0,
+        maxY: 2.0,
+        speedZ: 6,
+        breakable: true
+      };
+    } else if (type === 'ice_spike_trap') {
+      // Animated Crystal/Rock Spikes shooting up from the ground!
+      const crack = box(2.5, 0.1, 2.4, 0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 1.15, castShadow: false });
+      crack.position.y = 0.05;
+      const pivot = new THREE.Group();
+      pivot.position.y = -2.2;
+      [-0.7, 0, 0.7].forEach((sx, idx) => {
+        const h = idx === 1 ? 2.1 : 1.55;
+        const spike = new THREE.Mesh(
+          new THREE.ConeGeometry(0.42, h, 5),
+          new THREE.MeshStandardMaterial({
+            color: act === 1 ? 0x7dd3fc : 0x64748b,
+            emissive: act === 1 ? 0x0284c7 : 0x334155,
+            emissiveIntensity: 0.65,
+            roughness: 0.25
+          })
+        );
+        spike.position.set(sx, h * 0.5, 0);
+        spike.castShadow = true;
+        pivot.add(spike);
+      });
+      g.add(crack, pivot);
+      g.userData = {
+        kind: 'ice_spike_trap',
+        isEruptingRock: true,
+        pivot,
+        eruptProgress: 0,
+        erupted: false,
+        width: 2.3,
+        minY: 0,
+        maxY: 2.0,
+        breakable: true
+      };
     }
     return g;
   }
@@ -331,9 +470,9 @@
       head.position.y = 2.25;
       const brow = box(0.85, 0.16, 0.14, 0x94a3b8);
       brow.position.set(0, 2.42, 0.44);
-      const eyeL = box(0.16, 0.14, 0.1, 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.95 });
+      const eyeL = box(0.18, 0.15, 0.12, 0xff0022, { emissive: 0xff0022, emissiveIntensity: 2.2 });
       eyeL.position.set(-0.22, 2.28, 0.45);
-      const eyeR = box(0.16, 0.14, 0.1, 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.95 });
+      const eyeR = box(0.18, 0.15, 0.12, 0xff0022, { emissive: 0xff0022, emissiveIntensity: 2.2 });
       eyeR.position.set(0.22, 2.28, 0.45);
       const armL = box(0.42, 1.15, 0.44, 0xcbd5e1);
       armL.position.set(-0.94, 1.25, 0);
@@ -350,7 +489,7 @@
       core.position.y = 2.15;
       const ring = box(1.45, 0.2, 1.45, 0x1e293b);
       ring.position.y = 2.15;
-      const eye = box(0.54, 0.26, 0.16, 0xfbbf24, { emissive: 0xf59e0b, emissiveIntensity: 1 });
+      const eye = box(0.56, 0.28, 0.18, 0xff0022, { emissive: 0xff0022, emissiveIntensity: 2.2 });
       eye.position.set(0, 2.15, 0.64);
       const rotor = box(2.3, 0.12, 0.3, 0x38bdf8, { emissive: 0x0284c7, emissiveIntensity: 0.6 });
       rotor.position.y = 2.74;
@@ -369,7 +508,7 @@
       const hornR = box(0.18, 0.58, 0.18, 0xfbbf24);
       hornR.position.set(0.38, 2.76, 0);
       hornR.rotation.z = -0.32;
-      const visor = box(0.58, 0.15, 0.12, 0xf43f5e, { emissive: 0xf43f5e, emissiveIntensity: 1 });
+      const visor = box(0.62, 0.16, 0.14, 0xff0022, { emissive: 0xff0022, emissiveIntensity: 2.2 });
       visor.position.set(0, 2.28, 0.42);
       const legL = box(0.38, 0.75, 0.42, 0x0f172a, { metalness: 0.7 });
       legL.position.set(-0.32, 0.38, 0);
@@ -382,9 +521,9 @@
       base.position.y = 0.95;
       const mossCap = box(1.85, 0.38, 1.55, 0x65a30d);
       mossCap.position.y = 1.55;
-      const eyeL = box(0.2, 0.18, 0.12, 0xfacc15, { emissive: 0xeab308, emissiveIntensity: 1 });
+      const eyeL = box(0.24, 0.2, 0.14, 0xff0022, { emissive: 0xff0022, emissiveIntensity: 2.2 });
       eyeL.position.set(-0.38, 1.15, 0.74);
-      const eyeR = box(0.2, 0.18, 0.12, 0xfacc15, { emissive: 0xeab308, emissiveIntensity: 1 });
+      const eyeR = box(0.24, 0.2, 0.14, 0xff0022, { emissive: 0xff0022, emissiveIntensity: 2.2 });
       eyeR.position.set(0.38, 1.15, 0.74);
       const legL = box(0.45, 0.55, 0.45, 0x365314);
       legL.position.set(-0.45, 0.28, 0);
@@ -401,7 +540,7 @@
       earL.position.set(-0.28, 1.78, 0.95);
       const earR = box(0.18, 0.35, 0.18, 0x0ea5e9, { emissive: 0x0284c7, emissiveIntensity: 0.8 });
       earR.position.set(0.28, 1.78, 0.95);
-      const eyes = box(0.6, 0.14, 0.1, 0xf43f5e, { emissive: 0xf43f5e, emissiveIntensity: 1 });
+      const eyes = box(0.64, 0.16, 0.12, 0xff0022, { emissive: 0xff0022, emissiveIntensity: 2.2 });
       eyes.position.set(0, 1.38, 1.52);
       const legL = box(0.24, 0.65, 0.24, 0x1e293b, { metalness: 0.8 });
       legL.position.set(-0.35, 0.32, 0.6);
@@ -419,6 +558,10 @@
       tie.position.y = 2.4;
       const head = box(0.56, 0.68, 0.56, 0xf1f5f9, { emissive: 0xe2e8f0, emissiveIntensity: 0.18 });
       head.position.y = 3.18;
+      const sEyeL = box(0.14, 0.1, 0.08, 0xff0022, { emissive: 0xff0022, emissiveIntensity: 2.2 });
+      sEyeL.position.set(-0.14, 3.22, 0.29);
+      const sEyeR = box(0.14, 0.1, 0.08, 0xff0022, { emissive: 0xff0022, emissiveIntensity: 2.2 });
+      sEyeR.position.set(0.14, 3.22, 0.29);
       const legL = box(0.24, 1.35, 0.26, 0x09090b);
       legL.position.set(-0.2, 0.68, 0);
       const legR = box(0.24, 1.35, 0.26, 0x09090b);
@@ -437,7 +580,7 @@
         g.add(tendril);
         tendrils.push(tendril);
       }
-      g.add(suit, shirt, tie, head, legL, legR, armL, armR);
+      g.add(suit, shirt, tie, head, sEyeL, sEyeR, legL, legR, armL, armR);
       g.userData = { enemyType: 'slenderman', legL, legR, armL, armR, tendrils, width: 1.4, minY: 0, maxY: 3.55, points: 500, speedZ: 7 };
     }
     // 3D Player Detection Alert Icon ('!')
@@ -470,27 +613,42 @@
   function buildCollectible(kind) {
     const g = new THREE.Group();
     if (kind === 'coin') {
-      // Spinning 3D Gold Coin!
+      // Fully Glowing Fluorescent Yellow 3D Gold Coin!
       const coinMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.48, 0.48, 0.14, 16),
-        new THREE.MeshStandardMaterial({
-          color: 0xfacc15,
-          metalness: 0.85,
-          roughness: 0.2,
-          emissive: 0xca8a04,
-          emissiveIntensity: 0.45
+        new THREE.CylinderGeometry(0.54, 0.54, 0.16, 20),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xfaff00,
+          metalness: 0.72,
+          roughness: 0.08,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04,
+          emissive: 0xeaff00,
+          emissiveIntensity: 1.85
         })
       );
       coinMesh.rotation.x = Math.PI / 2;
-      const inner = box(0.32, 0.32, 0.18, 0xfef08a, { emissive: 0xfacc15, emissiveIntensity: 0.7 });
-      g.add(coinMesh, inner);
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.54, 0.065, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfaff00 })
+      );
+      const inner = box(0.36, 0.36, 0.21, 0xffff80, {
+        metalness: 0.4,
+        roughness: 0.08,
+        emissive: 0xfaff00,
+        emissiveIntensity: 2.1
+      });
+      const glowHalo = new THREE.Mesh(
+        new THREE.RingGeometry(0.56, 0.76, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfaff00, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+      g.add(coinMesh, rim, inner, glowHalo);
       g.userData = { kind: 'coin', points: 50 };
     } else if (kind === 'gift') {
-      const colors = [0xef4444, 0x22c55e, 0x3b82f6, 0xa855f7];
+      const colors = [0xff1e42, 0x00ff66, 0x00b4ff, 0xc026d3];
       const col = colors[Math.floor(Math.random() * colors.length)];
-      const base = box(0.88, 0.88, 0.88, col, { emissive: col, emissiveIntensity: 0.18 });
-      const rib1 = box(0.94, 0.18, 0.94, 0xfbbf24, { emissive: 0xf59e0b, emissiveIntensity: 0.35 });
-      const rib2 = box(0.18, 0.94, 0.94, 0xfbbf24, { emissive: 0xf59e0b, emissiveIntensity: 0.35 });
+      const base = box(0.92, 0.92, 0.92, col, { emissive: col, emissiveIntensity: 1.15, roughness: 0.28 });
+      const rib1 = box(0.98, 0.18, 0.98, 0xffea00, { emissive: 0xffd500, emissiveIntensity: 1.0 });
+      const rib2 = box(0.18, 0.98, 0.98, 0xffea00, { emissive: 0xffd500, emissiveIntensity: 1.0 });
       g.add(base, rib1, rib2);
       g.userData = { kind: 'gift', points: 100 };
     } else if (kind === 'blueprint') {
@@ -1197,7 +1355,40 @@
     star.position.set(-7.5, 9.6, -12);
     star.rotation.z = Math.PI / 4;
 
+    // Cheering AARBEE Structures Crowd lining both sides of the red carpet!
+    const crowd = [];
+    const shirtColors = [0x0284c7, 0xef4444, 0x22c55e, 0xf59e0b, 0xa855f7];
+    for (let i = 0; i < 12; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const row = Math.floor(i / 2);
+      const person = new THREE.Group();
+      const shirtCol = shirtColors[i % shirtColors.length];
+      const torso = box(0.62, 0.82, 0.38, shirtCol);
+      torso.position.y = 1.05;
+      const pHead = box(0.44, 0.44, 0.44, 0xfde68a);
+      pHead.position.y = 1.72;
+      const hat = box(0.48, 0.18, 0.48, 0xfacc15);
+      hat.position.y = 1.98;
+      const pLegL = box(0.24, 0.65, 0.26, 0x1e293b);
+      pLegL.position.set(-0.16, 0.32, 0);
+      const pLegR = box(0.24, 0.65, 0.26, 0x1e293b);
+      pLegR.position.set(0.16, 0.32, 0);
+      const pArmL = box(0.18, 0.62, 0.18, shirtCol);
+      pArmL.position.set(-0.42, 1.35, 0);
+      pArmL.rotation.z = -0.35;
+      const pArmR = box(0.18, 0.62, 0.18, shirtCol);
+      pArmR.position.set(0.42, 1.35, 0);
+      pArmR.rotation.z = 0.35;
+      person.add(torso, pHead, hat, pLegL, pLegR, pArmL, pArmR);
+      person.position.set(side * (4.3 + (row % 2) * 1.1), 0, -2.5 - row * 2.4);
+      person.rotation.y = side < 0 ? Math.PI * 0.42 : -Math.PI * 0.42;
+      person.userData = { armL: pArmL, armR: pArmR, phase: i * 0.7 };
+      g.add(person);
+      crowd.push(person);
+    }
+
     g.add(colL, colR, header, banner, carpet, officeMain, officeCrown, officeSign, lobbyGlass, treeTrunk, t1, t2, star);
+    g.userData = { crowd };
     return g;
   }
 
