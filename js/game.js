@@ -67,6 +67,8 @@
       this.jumpBuffer = 0;
       this.coinStreak = 0;
       this.coinStreakTimer = 0;
+      this.actionCam = null;
+      this.actionCamIdx = { kill: 0, jump: 0, duck: 0 };
       this.slideTimer = 0;
       this.emoteTimer = 0;
       this.powerThemeTimer = 0;
@@ -78,6 +80,10 @@
       this.nitroMaxCharges = 3;
       this.nitroStage = 0;
       this.nitroRecharge = 0;
+      this.slowMoCharges = 2;
+      this.slowMoMaxCharges = 2;
+      this.slowMoFill = 2.0;
+      this.slowMoTimer = 0;
       this.rampBoostTimer = 0;
       this.worldDist = 0;
       this.runPhase = 0;
@@ -385,6 +391,8 @@
           this.fireSnowball();
         } else if (e.code === 'KeyE') {
           this.triggerDash();
+        } else if (e.code === 'KeyQ') {
+          this.triggerSlowMo();
         }
       });
 
@@ -739,6 +747,10 @@
       this.nitroFill = 3.0;
       this.nitroStage = 0;
       this.nitroRecharge = 0;
+      this.slowMoCharges = 2;
+      this.slowMoMaxCharges = 2;
+      this.slowMoFill = 2.0;
+      this.slowMoTimer = 0;
       this.emoteType = 'powerup';
       this.rampBoostTimer = 0;
       this.dashTimer = 0;
@@ -766,6 +778,8 @@
       this.jumpBuffer = 0;
       this.coinStreak = 0;
       this.coinStreakTimer = 0;
+      this.actionCam = null;
+      this.actionCamIdx = { kill: 0, jump: 0, duck: 0 };
       this.slideTimer = 0;
       this.powers = { jetpack: 0, magnet: 0, shield: !!cfg.startShield, blaster: 0, multiplier: 0 };
       this.spawnTimer = 0.6;
@@ -944,6 +958,7 @@
         this.shakeTimer = Math.max(this.shakeTimer, 0.14);
         this.shakeAmp = 0.22;
         this.audio.playJump();
+        this._triggerActionCam('jump');
       } else {
         // Input Buffer: pressing jump right before landing triggers immediately on touchdown!
         this.jumpBuffer = 0.16;
@@ -952,6 +967,7 @@
 
     slide() {
       if (this.powers.jetpack > 0) return;
+      const wasSliding = this.slideTimer > 0.12;
       if (!this.isGrounded) {
         // Ground Slam Shockwave!
         this.vy = -32;
@@ -959,6 +975,80 @@
       }
       this.slideTimer = 0.68;
       this.audio.playSlide();
+      if (!wasSliding) {
+        this._triggerActionCam('duck');
+      }
+    }
+
+    _triggerActionCam(type, target = null) {
+      if (this.actionCam && this.actionCam.type === 'kill' && type !== 'kill') return;
+
+      const presets = {
+        kill: {
+          duration: 1.15,
+          minScale: 0.22,
+          fovZoom: 12,
+          angles: [
+            [-6.2, -3.4, -5.8],
+            [6.2, -3.4, -5.8],
+            [-4.8, 2.2, -4.8],
+            [4.8, -2.8, -6.2]
+          ]
+        },
+        jump: {
+          duration: 0.85,
+          minScale: 0.30,
+          fovZoom: 10,
+          angles: [
+            [-5.2, -4.6, -5.2],
+            [5.2, -4.0, -5.2],
+            [-3.6, 2.6, -4.4]
+          ]
+        },
+        duck: {
+          duration: 0.80,
+          minScale: 0.32,
+          fovZoom: 10,
+          angles: [
+            [-5.2, -5.4, -5.2],
+            [5.2, -5.4, -5.2],
+            [3.6, -5.0, -6.0]
+          ]
+        }
+      };
+
+      const cfg = presets[type];
+      if (!cfg) return;
+      const idx = this.actionCamIdx ? (this.actionCamIdx[type] || 0) : 0;
+      const angle = cfg.angles[idx % cfg.angles.length];
+      if (this.actionCamIdx) this.actionCamIdx[type] = idx + 1;
+
+      this.actionCam = {
+        type,
+        target,
+        timer: 0,
+        duration: cfg.duration,
+        minScale: cfg.minScale,
+        fovZoom: cfg.fovZoom,
+        offset: angle,
+        blend: 0
+      };
+    }
+
+    triggerSlowMo() {
+      if (this.state !== 'playing' && this.state !== 'boss') return;
+      if (this.slowMoTimer > 0.25) return;
+      if (this.slowMoCharges <= 0 && !this.devMode) {
+        this.ui.showFloatingText('SLOW-MO RECHARGING!', '#c084fc');
+        return;
+      }
+      if (!this.devMode) {
+        this.slowMoFill = Math.max(0, this.slowMoFill - 1.0);
+        this.slowMoCharges = Math.floor(this.slowMoFill);
+      }
+      this.slowMoTimer = 2.6;
+      this.audio.playPowerup();
+      this.ui.showFloatingText('⏱️ SLOW-MO! (Q)', '#c084fc');
     }
 
     _triggerSlamShockwave() {
@@ -1232,14 +1322,49 @@
 
     _spawnCollectRing(pos, color = 0xfacc15) {
       const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.35, 0.55, 20),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+        new THREE.RingGeometry(0.32, 0.56, 24),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
       );
       ring.position.copy(pos);
       ring.rotation.x = Math.PI / 2;
-      ring.userData = { life: 0.42 };
+      ring.userData = { life: 0.44 };
       this.scene.add(ring);
       this.collectRings.push(ring);
+    }
+
+    _spawnCollectJuice(pos, kind = 'coin') {
+      const primary = kind === 'coin' ? 0xfacc15 : kind === 'blueprint' ? 0x38bdf8 : 0x4ade80;
+      const accent = kind === 'coin' ? 0xfef08a : 0xffffff;
+      this._spawnCollectRing(pos, primary);
+
+      const innerRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.16, 0.3, 20),
+        new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
+      );
+      innerRing.position.copy(pos).add(new THREE.Vector3(0, 0.25, 0));
+      innerRing.rotation.x = Math.PI / 2;
+      innerRing.userData = { life: 0.32 };
+      this.scene.add(innerRing);
+      this.collectRings.push(innerRing);
+
+      const sparkCount = kind === 'coin' ? 7 : 11;
+      for (let i = 0; i < sparkCount; i++) {
+        const ang = (i / sparkCount) * Math.PI * 2;
+        const spd = 4.2 + Math.random() * 4.5;
+        const m = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.14, 0),
+          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? primary : accent })
+        );
+        m.position.copy(pos);
+        m.userData = {
+          vx: Math.cos(ang) * spd,
+          vy: 4.5 + Math.random() * 5.0,
+          vz: Math.sin(ang) * spd,
+          life: 0.48
+        };
+        this.scene.add(m);
+        this.particles.push(m);
+      }
     }
 
     _spawnSkidMark(x) {
@@ -1497,7 +1622,7 @@
 
     _loop(now) {
       requestAnimationFrame(this._loop);
-      const dt = Math.min(0.033, (now - this.lastTime) / 1000);
+      let dt = Math.min(0.033, (now - this.lastTime) / 1000);
       this.lastTime = now;
 
       if (this.state === 'title') {
@@ -1713,6 +1838,33 @@
       }
 
       // --- BOSS FIGHT OR PLAYING STATE ---
+      let timeScale = 1.0;
+      if (this.slowMoTimer > 0) {
+        this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+        timeScale = 0.28;
+      } else if (this.slowMoFill < this.slowMoMaxCharges) {
+        this.slowMoFill = Math.min(this.slowMoMaxCharges, this.slowMoFill + dt * 0.16);
+        this.slowMoCharges = Math.floor(this.slowMoFill);
+      }
+
+      if (this.actionCam) {
+        this.actionCam.timer += dt;
+        const p = Math.min(1, this.actionCam.timer / this.actionCam.duration);
+        const smooth = (a, b, x) => {
+          const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+          return t * t * (3 - 2 * t);
+        };
+        const minS = this.actionCam.minScale || 0.32;
+        let camScale = minS;
+        if (p < 0.2) camScale = 1 - (1 - minS) * smooth(0, 0.2, p);
+        else if (p >= 0.58) camScale = minS + (1 - minS) * smooth(0.58, 1.0, p);
+
+        timeScale = Math.min(timeScale, camScale);
+        this.actionCam.blend = p < 0.54 ? smooth(0, 0.25, p) : 1 - smooth(0.54, 1.0, p);
+        if (p >= 1) this.actionCam = null;
+      }
+      dt *= timeScale;
+
       this.elapsed += dt;
       const cfg = this.diffConfig[this.difficulty] || this.diffConfig.normal;
       const feverMult = this.combo >= 5 ? 1.5 : 1.0;
@@ -2270,8 +2422,10 @@
 
       // Camera follow & FOV warp
       const baseF = this.baseFov || 62;
-      const targetFov = this.dashTimer > 0 ? baseF + 16 : (this.powers.jetpack > 0 ? baseF + 12 : baseF + (this.act - 1) * 1.5);
-      this.camera.fov += (targetFov - this.camera.fov) * dt * 5;
+      const camBlend = this.actionCam ? (this.actionCam.blend || 0) : 0;
+      const fovZoom = (this.actionCam ? (this.actionCam.fovZoom || 8) : 0) * camBlend + (this.slowMoTimer > 0 ? 7 : 0);
+      const targetFov = (this.dashTimer > 0 ? baseF + 16 : (this.powers.jetpack > 0 ? baseF + 12 : baseF + (this.act - 1) * 1.5)) - fovZoom;
+      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 6);
       this.camera.updateProjectionMatrix();
 
       const camY = this.cameraMode === 0 ? 7.4 + this.playerY * 0.55 : 4.2 + this.playerY * 0.65;
@@ -2281,10 +2435,42 @@
       const shakeX = this.shakeTimer > 0 ? (Math.random() - 0.5) * amp * shakeAllow : 0;
       const shakeY = this.shakeTimer > 0 ? (Math.random() - 0.5) * amp * shakeAllow : 0;
 
-      this.camera.position.x += (this.playerRoot.position.x * 0.55 - this.camera.position.x) * Math.min(1, dt * 8) + shakeX;
-      this.camera.position.y += (camY - this.camera.position.y) * Math.min(1, dt * 8) + shakeY;
-      this.camera.position.z = camZ;
-      this.camera.lookAt(this.playerRoot.position.x * 0.35, this.playerY + 0.4, this.state === 'boss' ? -22 : -15);
+      const normalCamX = this.playerRoot.position.x * 0.55;
+      const normalLook = new THREE.Vector3(this.playerRoot.position.x * 0.35, this.playerY + 0.4, this.state === 'boss' ? -22 : -15);
+
+      if (this.actionCam && camBlend > 0.001) {
+        const off = this.actionCam.offset || [0, -2.5, -2.5];
+        const normalPos = new THREE.Vector3(normalCamX, camY, camZ);
+        const actionPos = new THREE.Vector3(
+          normalCamX + off[0],
+          Math.max(1.4, camY + off[1]),
+          Math.max(2.5, camZ + off[2])
+        );
+        let actionLook;
+        if (this.actionCam.type === 'kill' && this.actionCam.target) {
+          const tp = this.actionCam.target.position;
+          actionLook = new THREE.Vector3(
+            tp.x * 0.65 + this.playerRoot.position.x * 0.35,
+            Math.max(0.8, tp.y * 0.6 + 0.8),
+            Math.max(-24, Math.min(-6, tp.z))
+          );
+        } else {
+          actionLook = new THREE.Vector3(
+            this.playerRoot.position.x * 0.75,
+            this.playerY + (this.actionCam.type === 'duck' ? 0.55 : 1.35),
+            -7.5
+          );
+        }
+        const blendedPos = normalPos.lerp(actionPos, camBlend);
+        const blendedLook = normalLook.lerp(actionLook, camBlend);
+        this.camera.position.set(blendedPos.x + shakeX, blendedPos.y + shakeY, blendedPos.z);
+        this.camera.lookAt(blendedLook);
+      } else {
+        this.camera.position.x += (normalCamX - this.camera.position.x) * Math.min(1, dt * 8) + shakeX;
+        this.camera.position.y += (camY - this.camera.position.y) * Math.min(1, dt * 8) + shakeY;
+        this.camera.position.z = camZ;
+        this.camera.lookAt(normalLook);
+      }
     }
 
     _stepProjectilesAndItems(dt, speed, mult) {
@@ -2313,12 +2499,22 @@
             if (Math.abs(b.position.z - e.position.z) < 1.6 && Math.abs(b.position.x - e.position.x) < 1.35) {
               this._spawnBurst(e.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xf97316, 16);
               this.enemies.splice(j, 1);
-              e.userData.deathTimer = 0.95;
-              e.userData.deathMode = Math.random() < 0.5 ? 'flee' : 'fire';
               if (e.userData.alertIcon) e.userData.alertIcon.visible = false;
+
+              e.userData.deathTimer = 1.15;
+              e.userData.deathMode = 'ragdoll';
+              e.userData.vx = (e.position.x >= px ? 1 : -1) * (4.2 + Math.random() * 2.4);
+              e.userData.vy = 8.2 + Math.random() * 2.2;
+              e.userData.vz = -6.5;
+              e.userData.rotVx = 8.5;
+              e.userData.rotVy = 11.5;
+              e.userData.rotVz = 6.5;
+              this._triggerActionCam('kill', e);
               this.dyingEnemies.push(e);
 
               this.enemiesDefeated++;
+              this.slowMoFill = Math.min(this.slowMoMaxCharges, (this.slowMoFill || 0) + 0.35);
+              this.slowMoCharges = Math.floor(this.slowMoFill);
               const pts = e.userData.points * this.combo * mult;
               this.score += pts;
               this.audio.playEnemyDefeat();
@@ -2354,13 +2550,32 @@
       for (let i = this.dyingEnemies.length - 1; i >= 0; i--) {
         const de = this.dyingEnemies[i];
         de.userData.deathTimer -= dt;
-        if (de.userData.deathMode === 'flee') {
+        if (de.userData.deathMode === 'ragdoll') {
+          de.position.x += (de.userData.vx || 0) * dt;
+          de.position.y += (de.userData.vy || 0) * dt;
+          de.position.z += (de.userData.vz || 0) * dt;
+          de.userData.vy = (de.userData.vy || 0) - 22 * dt;
+          if (de.position.y < 0.25) {
+            de.position.y = 0.25;
+            de.userData.vy = Math.abs(de.userData.vy) * 0.42;
+          }
+          de.rotation.x += (de.userData.rotVx || 8) * dt;
+          de.rotation.y += (de.userData.rotVy || 10) * dt;
+          de.rotation.z += (de.userData.rotVz || 6) * dt;
+          if (Math.random() < 0.45) {
+            this._spawnBurst(de.position.clone().add(new THREE.Vector3(0, 0.7, 0)), 0xf97316, 2);
+          }
+          if (de.userData.deathTimer < 0.35) {
+            de.scale.setScalar(Math.max(0.01, de.userData.deathTimer / 0.35));
+          }
+        } else if (de.userData.deathMode === 'flee') {
           de.rotation.y = Math.PI;
           de.position.z -= 28 * dt;
           de.position.y = Math.abs(Math.sin(de.userData.deathTimer * 28)) * 0.45;
           if (Math.random() < 0.4) {
             this._spawnBurst(de.position.clone().add(new THREE.Vector3(0, 0.8, 0)), 0xf97316, 2);
           }
+          de.scale.setScalar(Math.max(0.01, de.userData.deathTimer));
         } else {
           de.rotation.y += dt * 16;
           de.position.z += speed * 0.4 * dt;
@@ -2368,8 +2583,8 @@
           if (Math.random() < 0.5) {
             this._spawnBurst(de.position.clone().add(new THREE.Vector3(0, 1.0, 0)), 0xef4444, 3);
           }
+          de.scale.setScalar(Math.max(0.01, de.userData.deathTimer));
         }
-        de.scale.setScalar(Math.max(0.01, de.userData.deathTimer));
         if (de.userData.deathTimer <= 0) {
           this.scene.remove(de);
           this.dyingEnemies.splice(i, 1);
@@ -2380,13 +2595,14 @@
       for (let i = this.collectibles.length - 1; i >= 0; i--) {
         const c = this.collectibles[i];
         c.position.z += speed * dt;
-        c.rotation.y += dt * 3;
+        c.rotation.y += dt * 3.8;
 
         const cbx = c.userData.baseX !== undefined ? c.userData.baseX : c.position.x;
         if ((this.powers.magnet > 0 && c.position.z > -22 && c.position.z < 3) ||
-            (c.userData.kind === 'coin' && c.position.z > -4.5 && c.position.z < 1.5 && Math.abs(cbx - px) < 2.2)) {
-          c.userData.baseX = cbx + (px - cbx) * Math.min(1, dt * 12);
-          c.position.y += (this.playerY + 1.1 - c.position.y) * Math.min(1, dt * 12);
+            (c.userData.kind === 'coin' && c.position.z > -5.5 && c.position.z < 1.8 && Math.abs(cbx - px) < 2.5)) {
+          c.userData.baseX = cbx + (px - cbx) * Math.min(1, dt * 15);
+          c.position.y += (this.playerY + 1.15 - c.position.y) * Math.min(1, dt * 15);
+          c.scale.setScalar(1.12);
         }
         c.position.x = (c.userData.baseX !== undefined ? c.userData.baseX : cbx) + this._getCurveX(c.position.z);
 
@@ -2404,7 +2620,7 @@
           const nitroGain = c.userData.kind === 'blueprint' ? 0.45 : c.userData.kind === 'gift' ? 0.28 : 0.16;
           this.nitroFill = Math.min(this.nitroMaxCharges, this.nitroFill + nitroGain);
           this.nitroCharges = Math.floor(this.nitroFill);
-          this._spawnCollectRing(c.position, c.userData.kind === 'coin' ? 0xfacc15 : 0x38bdf8);
+          this._spawnCollectJuice(c.position, c.userData.kind);
           if (!this.giftGoalReached && this.gifts >= GIFT_GOAL) {
             this.giftGoalReached = true;
             this.score += 5000;

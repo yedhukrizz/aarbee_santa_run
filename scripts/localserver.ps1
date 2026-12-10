@@ -4,15 +4,32 @@ param(
 )
 
 $Root = Split-Path -Parent $PSScriptRoot
-$listener = New-Object System.Net.HttpListener
-$prefix = "http://localhost:$Port/"
-$listener.Prefixes.Add($prefix)
+$listener = $null
+$prefix = $null
+$boundPort = $null
 
-try {
-  $listener.Start()
-} catch {
-  Write-Host "[ERROR] Could not bind $prefix. Is another server already running on port $Port?" -ForegroundColor Red
+for ($p = $Port; $p -le ($Port + 20); $p++) {
+  $candidateListener = New-Object System.Net.HttpListener
+  $candidatePrefix = "http://localhost:$p/"
+  $candidateListener.Prefixes.Add($candidatePrefix)
+  try {
+    $candidateListener.Start()
+    $listener = $candidateListener
+    $prefix = $candidatePrefix
+    $boundPort = $p
+    break
+  } catch {
+    $candidateListener.Close()
+  }
+}
+
+if (-not $listener) {
+  Write-Host "[ERROR] Could not bind any port from $Port to $($Port + 20)." -ForegroundColor Red
   exit 1
+}
+
+if ($boundPort -ne $Port) {
+  Write-Host "[INFO] Port $Port is in use; using port $boundPort instead." -ForegroundColor Yellow
 }
 
 Write-Host ""

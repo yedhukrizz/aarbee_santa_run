@@ -33,6 +33,12 @@
   <!-- HOME / LANDING SCREEN (Epic Layered Scene Using Transparent PNG Assets) -->
   <div id="screen-title" class="overlay title-overlay active">
     <div class="hero-scenic-bg" aria-hidden="true">
+      <div class="sky-clouds">
+        <span class="sky-cloud cloud-1"></span>
+        <span class="sky-cloud cloud-2"></span>
+        <span class="sky-cloud cloud-3"></span>
+        <span class="sky-cloud cloud-4"></span>
+      </div>
       <div class="hero-stripe-overlay"></div>
 
       <!-- Moonlit Reindeer Sleigh PNG in Glowing Golden Halo -->
@@ -169,26 +175,27 @@
       <header class="home-topbar">
         <div class="home-brand">
           <div class="topbar-logo" id="brand-easter-egg" title="AARBEE Structures">
-            <img src="assets/ui-assets/assets/logo_aarbee_tagline_small.png" alt="AARBEE Structures" />
-          </div>
-          <div class="topbar-divider"></div>
-          <div class="home-brand-title">
-            <img src="assets/ui-assets/assets/santa_head_icon.png" alt="" class="topbar-santa-icon" />
-            <img src="assets/ui-assets/assets/text_header_title.png" alt="SANTA'S CHRISTMAS RUN" class="topbar-title-img" />
+            <img src="assets/ui-assets/assets/logo_aarbee_tagline.png" alt="AARBEE — Innovative. Professional. Reliable." />
           </div>
         </div>
         <div class="home-nav-actions">
-          <button id="btn-home-howto" class="nav-pill-btn" type="button" title="Instructions &amp; Controls">
-            <img src="assets/ui-assets/assets/icon_controller.png" alt="" class="nav-btn-icon" />
-            <span>Controls</span>
+          <button id="btn-home-howto" class="icon-btn icon-festive-btn" type="button" title="Instructions &amp; Controls" aria-label="Instructions &amp; Controls">
+            <span class="festive-icon-swap" aria-hidden="true">
+              <img src="assets/ui-assets/icons/control-off.png" alt="" class="icon-state-off" />
+              <img src="assets/ui-assets/icons/control-hover.png" alt="" class="icon-state-on" />
+            </span>
           </button>
-          <button id="btn-home-mute" class="nav-pill-btn" type="button" title="Toggle Sound (M)">
-            <img src="assets/ui-assets/assets/icon_speaker.png" alt="" class="nav-btn-icon" />
-            <span id="home-mute-label">Sound On</span>
+          <button id="btn-home-mute" class="icon-btn icon-festive-btn" type="button" title="Sound On (M)" aria-label="Toggle Sound">
+            <span class="festive-icon-swap" aria-hidden="true">
+              <img src="assets/ui-assets/icons/sound-off.png" alt="" class="icon-state-off" />
+              <img src="assets/ui-assets/icons/sound-hover.png" alt="" class="icon-state-on" />
+            </span>
           </button>
-          <button id="btn-home-settings" class="nav-pill-btn" type="button" title="Audio &amp; Display Settings">
-            <img src="assets/ui-assets/assets/icon_gear.png" alt="" class="nav-btn-icon" />
-            <span>Settings</span>
+          <button id="btn-home-settings" class="icon-btn icon-festive-btn" type="button" title="Audio &amp; Display Settings" aria-label="Audio &amp; Display Settings">
+            <span class="festive-icon-swap" aria-hidden="true">
+              <img src="assets/ui-assets/icons/settings-off.png" alt="" class="icon-state-off" />
+              <img src="assets/ui-assets/icons/settings-hover.png" alt="" class="icon-state-on" />
+            </span>
           </button>
         </div>
       </header>
@@ -200,10 +207,9 @@
           <img src="assets/ui-assets/assets/santa_character.png" alt="" class="santa-hero-img" />
         </div>
 
-        <!-- Center Column: AARBEE Tagline Logo, 3D Snowy Christmas Title PNG, Pilot Input, Play Button PNG -->
+        <!-- Center Column: 3D Snowy Christmas Title PNG, Employee ID Input, Play Button PNG -->
         <div class="hero-center-col">
-          <img src="assets/ui-assets/assets/logo_aarbee_tagline.png" alt="AARBEE — Innovative. Professional. Reliable." class="hero-aarbee-logo" />
-          <img src="assets/ui-assets/assets/title_logo_santas_christmas_run.png" alt="SANTA'S CHRISTMAS RUN — The Journey to Aarbee Structures!" class="hero-main-title-img" />
+          <img src="assets/ui-assets/assets/title_logo_santas_christmas_run.png" alt="Aarbee Christmas Run" class="hero-main-title-img" />
 
           <div id="game-status-banner" class="game-status-banner" style="display:none;"></div>
 
@@ -351,20 +357,29 @@
       </div>
 
       <div class="hud-right">
-        <button id="btn-gfx" class="icon-btn icon-3d-btn" title="Post-FX (G)" type="button">
-          <svg viewBox="0 0 24 24"><defs><linearGradient id="gFx" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#f97316"/></linearGradient></defs><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z" fill="url(#gFx)"/></svg>
+        <button id="btn-cam" class="icon-btn icon-festive-btn" title="Camera (C)" type="button" aria-label="Camera">
+          <span class="festive-icon-swap" aria-hidden="true">
+            <img src="assets/ui-assets/icons/view-off.png" alt="" class="icon-state-off" />
+            <img src="assets/ui-assets/icons/view-on.png" alt="" class="icon-state-on" />
+          </span>
         </button>
-        <button id="btn-cam" class="icon-btn icon-3d-btn" title="Camera (C)" type="button">
-          <svg viewBox="0 0 24 24"><defs><linearGradient id="gCam" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#0284c7"/></linearGradient></defs><rect x="3" y="7" width="13" height="10" rx="2.5" fill="url(#gCam)"/><polygon points="17,10 22,7 22,17 17,14" fill="#38bdf8"/></svg>
+        <button id="btn-mute" class="icon-btn icon-festive-btn" title="Audio (M)" type="button" aria-label="Audio">
+          <span class="festive-icon-swap" aria-hidden="true">
+            <img src="assets/ui-assets/icons/sound-off.png" alt="" class="icon-state-off" />
+            <img src="assets/ui-assets/icons/sound-hover.png" alt="" class="icon-state-on" />
+          </span>
         </button>
-        <button id="btn-mute" class="icon-btn icon-3d-btn" title="Audio (M)" type="button">
-          <svg viewBox="0 0 24 24"><defs><linearGradient id="gAud" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4ade80"/><stop offset="100%" stop-color="#15803d"/></linearGradient></defs><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" fill="url(#gAud)"/><path d="M17 8.5a5 5 0 010 7" stroke="#86efac" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+        <button id="btn-hud-settings" class="icon-btn icon-festive-btn" title="Settings" type="button" aria-label="Settings">
+          <span class="festive-icon-swap" aria-hidden="true">
+            <img src="assets/ui-assets/icons/settings-off.png" alt="" class="icon-state-off" />
+            <img src="assets/ui-assets/icons/settings-hover.png" alt="" class="icon-state-on" />
+          </span>
         </button>
-        <button id="btn-hud-settings" class="icon-btn icon-3d-btn" title="Settings" type="button">
-          <svg viewBox="0 0 24 24"><defs><linearGradient id="gSet" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><path d="M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zm8.2 3.5a6.8 6.8 0 00-.1-1l2-1.5-2-3.4-2.4.8a7.4 7.4 0 00-1.7-1L15.6 3h-4l-.4 2.5a7.4 7.4 0 00-1.7 1l-2.4-.8-2 3.4 2 1.5a6.8 6.8 0 000 2l-2 1.5 2 3.4 2.4-.8c.5.4 1.1.7 1.7 1l.4 2.5h4l.4-2.5c.6-.3 1.2-.6 1.7-1l2.4.8 2-3.4-2-1.5c.1-.3.1-.7.1-1z" fill="url(#gSet)"/></svg>
-        </button>
-        <button id="btn-pause" class="icon-btn icon-3d-btn" title="Pause (P)" type="button">
-          <svg viewBox="0 0 24 24"><defs><linearGradient id="gPau" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><rect x="6" y="5" width="4.5" height="14" rx="1.5" fill="url(#gPau)"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.5" fill="url(#gPau)"/></svg>
+        <button id="btn-pause" class="icon-btn icon-festive-btn" title="Pause (P)" type="button" aria-label="Pause">
+          <span class="festive-icon-swap" aria-hidden="true">
+            <img src="assets/ui-assets/icons/pause-off.png" alt="" class="icon-state-off" />
+            <img src="assets/ui-assets/icons/pause-hover.png" alt="" class="icon-state-on" />
+          </span>
         </button>
       </div>
     </div>
@@ -398,6 +413,13 @@
 
     <div class="hud-bottom-right">
       <button id="btn-shoot" class="shoot-btn" title="Fire Snowball (F / Shift)" type="button">❄️ FIRE (F)</button>
+      <button id="btn-slowmo" class="slowmo-btn" title="Slow-Mo Bullet Time (Q)" type="button">
+        <span id="slowmo-label" class="nitro-label">SLOW-MO (Q) • 2/2</span>
+        <span class="nitro-stages slowmo-stages">
+          <span id="slowmo-s1" class="nitro-seg"></span>
+          <span id="slowmo-s2" class="nitro-seg"></span>
+        </span>
+      </button>
       <button id="btn-nitro" class="nitro-btn" title="3-Stage Nitro Boost (E)" type="button">
         <span id="nitro-label" class="nitro-label">NITRO (E) • 3/3</span>
         <span class="nitro-stages">
@@ -416,11 +438,41 @@
       <h2>TAKE A BREATHER</h2>
       <p class="subtitle" style="margin-bottom:14px;">Your run progress and score are safely paused.</p>
       <div class="btn-col">
-        <button id="btn-resume" class="btn-primary" type="button">▶ RESUME RUN</button>
-        <button id="btn-restart-pause" class="btn-secondary" type="button">↺ RESTART RUN</button>
-        <button id="btn-pause-settings" class="btn-secondary" type="button">⚙️ AUDIO &amp; SETTINGS</button>
-        <button id="btn-pause-howto" class="btn-secondary" type="button">📖 INSTRUCTIONS</button>
-        <button id="btn-pause-home" class="btn-secondary btn-danger-outline" type="button">🏠 RETURN HOME</button>
+        <button id="btn-resume" class="btn-primary btn-with-icon" type="button">
+          <span class="festive-icon-swap btn-inline-icon" aria-hidden="true">
+            <img src="assets/ui-assets/icons/play-off.png" alt="" class="icon-state-off" />
+            <img src="assets/ui-assets/icons/play-on.png" alt="" class="icon-state-on" />
+          </span>
+          <span>RESUME RUN</span>
+        </button>
+        <button id="btn-restart-pause" class="btn-secondary btn-with-icon" type="button">
+          <span class="festive-icon-swap btn-inline-icon" aria-hidden="true">
+            <img src="assets/ui-assets/icons/restart-off.png" alt="" class="icon-state-off" />
+            <img src="assets/ui-assets/icons/restart-on.png" alt="" class="icon-state-on" />
+          </span>
+          <span>RESTART RUN</span>
+        </button>
+        <button id="btn-pause-settings" class="btn-secondary btn-with-icon" type="button">
+          <span class="festive-icon-swap btn-inline-icon" aria-hidden="true">
+            <img src="assets/ui-assets/icons/settings-off.png" alt="" class="icon-state-off" />
+            <img src="assets/ui-assets/icons/settings-hover.png" alt="" class="icon-state-on" />
+          </span>
+          <span>AUDIO &amp; SETTINGS</span>
+        </button>
+        <button id="btn-pause-howto" class="btn-secondary btn-with-icon" type="button">
+          <span class="festive-icon-swap btn-inline-icon" aria-hidden="true">
+            <img src="assets/ui-assets/icons/control-off.png" alt="" class="icon-state-off" />
+            <img src="assets/ui-assets/icons/control-hover.png" alt="" class="icon-state-on" />
+          </span>
+          <span>INSTRUCTIONS</span>
+        </button>
+        <button id="btn-pause-home" class="btn-secondary btn-danger-outline btn-with-icon" type="button">
+          <span class="festive-icon-swap btn-inline-icon" aria-hidden="true">
+            <img src="assets/ui-assets/icons/home-off.png" alt="" class="icon-state-off" />
+            <img src="assets/ui-assets/icons/home-on.png" alt="" class="icon-state-on" />
+          </span>
+          <span>RETURN HOME</span>
+        </button>
       </div>
     </div>
   </div>
@@ -442,29 +494,25 @@
 
   <!-- INSTRUCTIONS / CONTROLS MODAL -->
   <div id="modal-howto" class="overlay modal-overlay">
-    <div class="glass-card modal-card">
-      <div class="tag-pill">🎮 HOW TO PLAY</div>
-      <h2>CONTROLS &amp; GAMEPLAY GUIDE</h2>
+    <div class="glass-card modal-card modal-simple">
+      <h2>CONTROLS</h2>
       <div class="controls-grid">
-        <div class="ctrl-item"><span>Switch Lanes</span><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span></div>
-        <div class="ctrl-item"><span>Jump / Buffer</span><span><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd></span></div>
-        <div class="ctrl-item"><span>Slide / Ground Slam</span><span><kbd>S</kbd> / <kbd>↓</kbd></span></div>
-        <div class="ctrl-item"><span>Fire Snowball</span><span><kbd>F</kbd> / <kbd>Shift</kbd> / Tap</span></div>
-        <div class="ctrl-item"><span>3-Stage Nitro Boost</span><span><kbd>E</kbd></span></div>
-        <div class="ctrl-item"><span>Camera / Post-FX / Mute</span><span><kbd>C</kbd> / <kbd>G</kbd> / <kbd>M</kbd></span></div>
+        <div class="ctrl-item"><span>Move</span><span><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></span></div>
+        <div class="ctrl-item"><span>Jump</span><span><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd></span></div>
+        <div class="ctrl-item"><span>Slide / Slam</span><span><kbd>S</kbd> / <kbd>↓</kbd></span></div>
+        <div class="ctrl-item"><span>Fire</span><span><kbd>F</kbd> / <kbd>Shift</kbd></span></div>
+        <div class="ctrl-item"><span>Nitro Boost</span><span><kbd>E</kbd></span></div>
+        <div class="ctrl-item"><span>Slow-Mo Power</span><span><kbd>Q</kbd></span></div>
+        <div class="ctrl-item"><span>Camera / Mute</span><span><kbd>C</kbd> / <kbd>M</kbd></span></div>
       </div>
       <div class="powerup-legend">
-        <span>🚀 Sleigh Jetpack</span>
-        <span>🧲 Gift Magnet</span>
-        <span>🛡️ Star Shield</span>
-        <span>❄️ Snowball Cannon</span>
+        <span>🚀 Jetpack</span>
+        <span>🧲 Magnet</span>
+        <span>🛡️ Shield</span>
+        <span>❄️ Cannon</span>
         <span>⭐ 2× Score</span>
-        <span>📘 Purple Blueprint Quiz</span>
+        <span>📘 Quiz</span>
       </div>
-      <p class="subtitle modal-note">
-        <strong>Difficulty:</strong> 4 Hearts on Easy • 3 Hearts on Normal/Hardcore/Legend (Legend starts with Star Shield).<br/>
-        <strong>Mobile:</strong> Swipe or use touch D-pad buttons, and tap <strong>❄️ FIRE</strong> to blast <strong>The Steel Guardian</strong>!
-      </p>
       <div class="btn-row">
         <button id="btn-howto-close" class="btn-primary" type="button">GOT IT!</button>
       </div>
@@ -473,42 +521,36 @@
 
   <!-- AUDIO & DISPLAY SETTINGS MODAL -->
   <div id="modal-settings" class="overlay modal-overlay">
-    <div class="glass-card small-card modal-card">
-      <div class="tag-pill">⚙️ SETTINGS</div>
-      <h2>AUDIO &amp; DISPLAY</h2>
+    <div class="glass-card small-card modal-card modal-simple">
+      <h2>SETTINGS</h2>
       <div class="settings-list">
         <label class="setting-toggle">
           <span>Mute All Audio</span>
           <input type="checkbox" id="set-muted" />
         </label>
         <label class="setting-toggle">
-          <span>Christmas Background Music</span>
+          <span>Background Music</span>
           <input type="checkbox" id="set-music-enabled" />
         </label>
         <label class="setting-toggle">
-          <span>Arcade Sound Effects (SFX)</span>
+          <span>Sound Effects</span>
           <input type="checkbox" id="set-sfx-enabled" />
         </label>
         <label class="setting-slider">
           <div class="slider-head"><span>Master Volume</span><strong id="set-master-val">75%</strong></div>
           <input type="range" id="set-master-vol" min="0" max="100" step="5" />
         </label>
-        <label class="setting-slider">
-          <div class="slider-head"><span>Music Volume</span><strong id="set-music-val">70%</strong></div>
-          <input type="range" id="set-music-vol" min="0" max="100" step="5" />
-        </label>
-        <label class="setting-slider">
-          <div class="slider-head"><span>SFX Volume</span><strong id="set-sfx-val">85%</strong></div>
-          <input type="range" id="set-sfx-vol" min="0" max="100" step="5" />
-        </label>
         <label class="setting-toggle">
-          <span>Ultra Post-FX Shaders</span>
-          <input type="checkbox" id="set-postfx" />
-        </label>
-        <label class="setting-toggle">
-          <span>Reduced Motion Mode</span>
+          <span>Reduced Motion</span>
           <input type="checkbox" id="set-reduced-motion" />
         </label>
+        <div style="display:none;" aria-hidden="true">
+          <strong id="set-music-val">70%</strong>
+          <input type="range" id="set-music-vol" min="0" max="100" step="5" />
+          <strong id="set-sfx-val">85%</strong>
+          <input type="range" id="set-sfx-vol" min="0" max="100" step="5" />
+          <input type="checkbox" id="set-postfx" />
+        </div>
       </div>
       <div class="btn-row">
         <button id="btn-settings-close" class="btn-primary" type="button">SAVE &amp; CLOSE</button>
@@ -520,13 +562,23 @@
   <canvas id="confetti-canvas" class="confetti-canvas"></canvas>
   <div id="screen-end" class="overlay end-screen-overlay">
     <div class="end-bg-layer">
+      <div class="sky-clouds" aria-hidden="true">
+        <span class="sky-cloud cloud-1"></span>
+        <span class="sky-cloud cloud-2"></span>
+        <span class="sky-cloud cloud-3"></span>
+        <span class="sky-cloud cloud-4"></span>
+      </div>
+      <canvas id="end-snow-canvas" class="title-snow-canvas" aria-hidden="true"></canvas>
       <img src="assets/ui-assets/end/end_bg.jpg" alt="AARBEE Structures Office" class="end-bg-img" />
       <div class="end-bg-vignette"></div>
     </div>
 
     <div class="end-stage">
-      <!-- Left Column: Santa in Chair (shown on Victory) -->
+      <!-- Left Column: Aarbee Logo + Santa Artwork -->
       <div class="end-hero-col">
+        <div class="end-aarbee-logo-wrap">
+          <img src="assets/ui-assets/assets/logo_aarbee_tagline.png" alt="AARBEE — Innovative. Professional. Reliable." class="end-aarbee-logo" />
+        </div>
         <div class="end-santa-wrap">
           <img src="assets/ui-assets/end/santa_chair.png" alt="Santa" class="end-santa-img" />
         </div>
@@ -550,44 +602,51 @@
         </div>
 
         <div class="end-board-wrap">
-          <div class="end-stats-header-wrap">
-            <span>Your Stats</span>
-          </div>
           <div class="end-candy-board">
-            <div class="end-board-rows">
-              <div class="end-board-row">
-                <span class="eb-label">🏆 Total Time</span>
+            <div class="end-board-rows end-board-grid-4">
+              <div class="end-stat-box">
+                <span class="eb-label">⏱ Time</span>
                 <strong id="end-time" class="eb-val">00:00</strong>
               </div>
-              <div class="end-board-row">
-                <span class="eb-label">💯 Score / Best</span>
-                <strong class="eb-val"><span id="end-score">0</span> <small>(Best: <span id="end-high">0</span>)</small></strong>
+              <div class="end-stat-box">
+                <span class="eb-label">🏆 Score</span>
+                <strong id="end-score" class="eb-val">0</strong>
               </div>
-              <div class="end-board-row">
-                <span class="eb-label">🎁 Gifts Collected</span>
-                <strong id="end-gifts" class="eb-val">0 / 1062</strong>
+              <div class="end-stat-box">
+                <span class="eb-label">⭐ Your Best</span>
+                <strong id="end-high" class="eb-val">0</strong>
               </div>
-              <div class="end-board-row">
-                <span class="eb-label">📘 Purple Books</span>
-                <strong class="eb-val"><span id="end-purple-books">0 / 8</span> <small>(Quiz: <span id="end-purple-answers">0 / 0</span>)</small></strong>
+              <div class="end-stat-box end-stat-company">
+                <span class="eb-label">👑 Company Top</span>
+                <strong id="end-company-top" class="eb-val">0</strong>
               </div>
-              <div class="end-board-row">
-                <span class="eb-label">👾 Monsters / Combo</span>
-                <strong class="eb-val"><span id="end-enemies">0</span> <small>(x<span id="end-combo">1</span>)</small></strong>
-              </div>
-              <div class="end-board-row">
-                <span class="eb-label">❤️ Lives Left</span>
-                <strong id="end-lives" class="eb-val">3</strong>
-              </div>
+            </div>
+            <div style="display:none;" aria-hidden="true">
+              <span id="end-gifts">0 / 1062</span>
+              <span id="end-purple-books">0 / 8</span>
+              <span id="end-purple-answers">0 / 0</span>
+              <span id="end-enemies">0</span>
+              <span id="end-combo">1</span>
+              <span id="end-lives">3</span>
             </div>
           </div>
         </div>
 
         <div class="end-cta-row">
-          <button id="btn-end-home" class="end-green-btn" type="button">
-            <span>🏠 Back to Menu</span>
+          <button id="btn-end-home" class="end-green-btn btn-with-icon" type="button">
+            <span class="festive-icon-swap btn-inline-icon" aria-hidden="true">
+              <img src="assets/ui-assets/icons/home-off.png" alt="" class="icon-state-off" />
+              <img src="assets/ui-assets/icons/home-on.png" alt="" class="icon-state-on" />
+            </span>
+            <span>Back to Menu</span>
           </button>
-          <button id="btn-retry" class="btn-secondary end-retry-btn" type="button">PLAY AGAIN</button>
+          <button id="btn-retry" class="btn-secondary end-retry-btn btn-with-icon" type="button">
+            <span class="festive-icon-swap btn-inline-icon" aria-hidden="true">
+              <img src="assets/ui-assets/icons/restart-off.png" alt="" class="icon-state-off" />
+              <img src="assets/ui-assets/icons/restart-on.png" alt="" class="icon-state-on" />
+            </span>
+            <span class="btn-label">PLAY AGAIN</span>
+          </button>
         </div>
       </div>
     </div>

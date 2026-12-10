@@ -458,6 +458,7 @@
         }
       });
       document.getElementById('btn-nitro')?.addEventListener('click', () => game.triggerDash());
+      document.getElementById('btn-slowmo')?.addEventListener('click', () => game.triggerSlowMo());
       document.getElementById('btn-shoot')?.addEventListener('click', () => game.fireSnowball());
       document.getElementById('btn-touch-left')?.addEventListener('click', () => game.moveLane(-1));
       document.getElementById('btn-touch-right')?.addEventListener('click', () => game.moveLane(1));
@@ -653,10 +654,12 @@
       }
     },
 
-    startTitleSnow() {
-      if (this.game?.audio?.reducedMotion || this._snowRaf) return;
-      const canvas = document.getElementById('title-snow-canvas');
+    startTitleSnow(canvasId = 'title-snow-canvas') {
+      if (this.game?.audio?.reducedMotion) return;
+      this.stopTitleSnow();
+      const canvas = document.getElementById(canvasId);
       if (!canvas) return;
+      this._activeSnowCanvasId = canvasId;
       const resize = () => {
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
@@ -664,21 +667,29 @@
       resize();
       if (!this._snowBound) {
         this._snowBound = true;
-        window.addEventListener('resize', resize);
+        window.addEventListener('resize', () => {
+          const active = document.getElementById(this._activeSnowCanvasId || 'title-snow-canvas');
+          if (active) {
+            active.width = window.innerWidth;
+            active.height = window.innerHeight;
+          }
+        });
       }
       if (!this._snowFlakes.length) {
-        this._snowFlakes = Array.from({ length: 70 }, () => ({
+        this._snowFlakes = Array.from({ length: 75 }, () => ({
           x: Math.random() * canvas.width,
           y: Math.random() * canvas.height,
-          r: 1.4 + Math.random() * 2.4,
+          r: 1.6 + Math.random() * 2.8,
           vx: (Math.random() - 0.5) * 0.45,
-          vy: 0.6 + Math.random() * 1.1,
-          a: 0.35 + Math.random() * 0.55
+          vy: 0.65 + Math.random() * 1.15,
+          a: 0.45 + Math.random() * 0.5
         }));
       }
       const ctx = canvas.getContext('2d');
       const step = () => {
-        if (!this.screens.title?.classList.contains('active') || this.game?.audio?.reducedMotion) {
+        const isTitle = canvasId === 'title-snow-canvas' && this.screens.title?.classList.contains('active');
+        const isEnd = canvasId === 'end-snow-canvas' && this.screens.end?.classList.contains('active');
+        if ((!isTitle && !isEnd) || this.game?.audio?.reducedMotion) {
           this._snowRaf = null;
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           return;
@@ -693,7 +704,7 @@
           }
           if (f.x < -6) f.x = canvas.width + 6;
           if (f.x > canvas.width + 6) f.x = -6;
-          ctx.fillStyle = `rgba(224, 242, 254, ${f.a})`;
+          ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, f.a + 0.15)})`;
           ctx.beginPath();
           ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
           ctx.fill();
@@ -708,11 +719,13 @@
         cancelAnimationFrame(this._snowRaf);
         this._snowRaf = null;
       }
-      const canvas = document.getElementById('title-snow-canvas');
-      if (canvas) {
-        const ctx = canvas.getContext('2d');
-        ctx?.clearRect(0, 0, canvas.width, canvas.height);
-      }
+      ['title-snow-canvas', 'end-snow-canvas'].forEach((id) => {
+        const canvas = document.getElementById(id);
+        if (canvas) {
+          const ctx = canvas.getContext('2d');
+          ctx?.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      });
     },
 
     showScreen(name) {
@@ -724,7 +737,9 @@
         if (hsEl && this.game) hsEl.textContent = this.game.highScore.toLocaleString();
         this.syncRememberedUI && this.syncRememberedUI();
         this.refreshGameStatus && this.refreshGameStatus();
-        this.startTitleSnow();
+        this.startTitleSnow('title-snow-canvas');
+      } else if (name === 'end') {
+        this.startTitleSnow('end-snow-canvas');
       } else {
         this.stopTitleSnow();
       }
@@ -735,13 +750,17 @@
       const cap = document.getElementById('cinema-caption');
       if (bars) bars.classList.toggle('active', active);
       if (cap) cap.textContent = caption;
+      document.body.classList.toggle('in-cutscene', Boolean(active));
     },
 
     updateMute(muted) {
       const btn = document.getElementById('btn-mute');
       if (btn) btn.style.opacity = muted ? '0.45' : '1';
       const homeMuteBtn = document.getElementById('btn-home-mute');
-      if (homeMuteBtn) homeMuteBtn.classList.toggle('is-muted', Boolean(muted));
+      if (homeMuteBtn) {
+        homeMuteBtn.classList.toggle('is-muted', Boolean(muted));
+        homeMuteBtn.title = muted ? 'Muted (M)' : 'Sound On (M)';
+      }
       const homeLabel = document.getElementById('home-mute-label');
       if (homeLabel) homeLabel.textContent = muted ? 'Muted' : 'Sound On';
     },
@@ -799,6 +818,7 @@
 
     flyGiftToCounter(worldPos, camera, icon = '🎁') {
       const hudGifts = document.getElementById('hud-gifts');
+      const hudScore = document.getElementById('hud-score');
       if (!hudGifts) return;
       const v = worldPos.clone().project(camera);
       const startX = (v.x * 0.5 + 0.5) * window.innerWidth;
@@ -812,19 +832,23 @@
       el.textContent = icon;
       el.style.left = `${startX}px`;
       el.style.top = `${startY}px`;
+      el.style.transform = 'translate(0px, 0px) scale(1.35) rotate(-18deg)';
       document.body.appendChild(el);
 
       requestAnimationFrame(() => {
         el.style.transform = `translate(${endX - startX}px, ${endY - startY}px) scale(0.55) rotate(360deg)`;
-        el.style.opacity = '0.2';
+        el.style.opacity = '0.25';
       });
 
       setTimeout(() => {
         el.remove();
-        hudGifts.classList.remove('pop');
-        void hudGifts.offsetWidth;
-        hudGifts.classList.add('pop');
-      }, 460);
+        [hudGifts, hudScore].forEach((node) => {
+          if (!node) return;
+          node.classList.remove('pop');
+          void node.offsetWidth;
+          node.classList.add('pop');
+        });
+      }, 420);
     },
 
     updateHUD(game) {
@@ -868,6 +892,22 @@
       if (game.combo >= 5) pills.push(`<span class="p-pill p-mul"><i class="p-dot"></i>FEVER 1.5X</span>`);
       pBox.innerHTML = pills.join('');
 
+      const sBtn = document.getElementById('btn-slowmo');
+      const sLbl = document.getElementById('slowmo-label');
+      if (sBtn && sLbl) {
+        const sCharges = game.slowMoCharges !== undefined ? game.slowMoCharges : 2;
+        sLbl.textContent = game.slowMoTimer > 0
+          ? `SLOW-MO ${game.slowMoTimer.toFixed(1)}s`
+          : `SLOW-MO (Q) • ${sCharges}/2`;
+        sBtn.classList.toggle('ready', sCharges > 0);
+        sBtn.classList.toggle('active', game.slowMoTimer > 0);
+        const sFill = game.slowMoFill !== undefined ? game.slowMoFill : sCharges;
+        for (let s = 1; s <= 2; s++) {
+          const seg = document.getElementById(`slowmo-s${s}`);
+          if (seg) seg.classList.toggle('filled', sFill >= s);
+        }
+      }
+
       const nBtn = document.getElementById('btn-nitro');
       const nLbl = document.getElementById('nitro-label');
       if (nBtn && nLbl) {
@@ -899,6 +939,11 @@
       if (bgImg) {
         bgImg.src = victory ? 'assets/ui-assets/end/end_bg.jpg' : 'assets/ui-assets/end/crash_bg.jpg';
       }
+      const endSantaImg = document.querySelector('#screen-end .end-santa-img');
+      if (endSantaImg) {
+        endSantaImg.src = victory ? 'assets/ui-assets/end/santa_chair.png' : 'assets/ui-assets/end/santa_crash.png';
+        endSantaImg.alt = victory ? 'Santa delivering gifts at Aarbee' : 'Santa sleigh crash';
+      }
       const pName = game.playerName || 'Hero';
       const statusPill = document.getElementById('end-status-pill');
       if (statusPill) {
@@ -919,26 +964,42 @@
         }
       }
       document.getElementById('end-title').textContent = victory
-        ? 'Thank You!'
-        : `Nice Try, ${pName}!`;
+        ? `Thank You, ${pName}!`
+        : `Oops! Nice try, ${pName}. Try again!`;
       if (statusPill) {
         statusPill.textContent = victory
-          ? `You helped Santa reach Aarbee!`
-          : `Reached Act ${game.act} — Try again!`;
+          ? `🎄 MERRY CHRISTMAS • AARBEE HQ`
+          : `❄️ SLEIGH CRASHED • ACT ${game.act}`;
+        statusPill.classList.toggle('gameover', !victory);
       }
       const bookGoal = game.purpleGoal || 8;
       const booksGot = game.purpleCollected || 0;
       document.getElementById('end-subtitle').textContent = victory
-        ? `Your skills and dedication made this Christmas even brighter!`
-        : `Reach AARBEE Structures HQ to unlock the grand celebration!`;
+        ? `Thank you for helping Santa reach AARBEE Structures safely! Wishing you a joyful Merry Christmas & Happy New Year!`
+        : `Santa's sleigh took a tumble — give it another run to reach AARBEE HQ!`;
       document.getElementById('santa-thanks').textContent = victory
-        ? `🎅 "Ho Ho Ho, ${pName}! Score: ${game.score.toLocaleString()} • Purple Books: ${booksGot}/${bookGoal}! Merry Christmas!"`
-        : `🎅 "Ho Ho Ho, ${pName}! Score: ${game.score.toLocaleString()} • Purple Books: ${booksGot}/${bookGoal}! Let's try again!"`;
+        ? `🎅 "Merry Christmas, ${pName}! Thank you for helping Santa reach AARBEE Structures safely!"`
+        : `🎅 "Ho Ho Ho, ${pName}! Score: ${game.score.toLocaleString()} • Let's hop back on the sleigh and try again!"`;
       document.getElementById('end-score').textContent = game.score.toLocaleString();
       const mins = Math.floor(game.elapsed / 60);
       const secs = Math.floor(game.elapsed % 60);
       document.getElementById('end-time').textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
       document.getElementById('end-high').textContent = game.highScore.toLocaleString();
+      const companyTopEl = document.getElementById('end-company-top');
+      if (companyTopEl) {
+        let localTop = Math.max(game.highScore || 0, game.score || 0);
+        if (global.CampaignAPI && typeof global.CampaignAPI.updateCachedCompanyTopScore === 'function') {
+          localTop = global.CampaignAPI.updateCachedCompanyTopScore(localTop);
+          companyTopEl.textContent = localTop.toLocaleString();
+          global.CampaignAPI.getCompanyTopScore().then((serverTop) => {
+            if (serverTop > localTop) {
+              companyTopEl.textContent = serverTop.toLocaleString();
+            }
+          }).catch(() => {});
+        } else {
+          companyTopEl.textContent = localTop.toLocaleString();
+        }
+      }
       document.getElementById('end-gifts').textContent = `${game.gifts} / ${game.giftGoal || 1062}`;
       document.getElementById('end-enemies').textContent = game.enemiesDefeated;
       document.getElementById('end-combo').textContent = `x${game.maxCombo}`;
@@ -963,7 +1024,9 @@
       const retryBtn = document.getElementById('btn-retry');
       if (retryBtn) {
         retryBtn.disabled = false;
-        retryBtn.textContent = victory ? 'PLAY AGAIN' : 'RESTART RUN';
+        const labelEl = retryBtn.querySelector('.btn-label');
+        if (labelEl) labelEl.textContent = victory ? 'PLAY AGAIN' : 'RESTART RUN';
+        else retryBtn.textContent = victory ? 'PLAY AGAIN' : 'RESTART RUN';
       }
       const ses = game.campaignSession;
       const remObj = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;

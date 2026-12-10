@@ -523,6 +523,61 @@
       return callRpc('get_my_rank', { p_player_id: cleanId });
     },
 
+    getCachedCompanyTopScore() {
+      try {
+        const val = Number(localStorage.getItem('aarbee_company_top_score') || 0);
+        return Number.isFinite(val) && val > 0 ? val : 0;
+      } catch {
+        return 0;
+      }
+    },
+
+    updateCachedCompanyTopScore(score) {
+      const s = Math.round(Number(score || 0));
+      if (!Number.isFinite(s) || s <= 0) return 0;
+      try {
+        const prev = this.getCachedCompanyTopScore();
+        const best = Math.max(prev, s);
+        localStorage.setItem('aarbee_company_top_score', String(best));
+        return best;
+      } catch {
+        return s;
+      }
+    },
+
+    async getCompanyTopScore() {
+      const cached = this.getCachedCompanyTopScore();
+      try {
+        // 1. If leaderboard session is unlocked, fetch #1 entry from get_leaderboard
+        const token = LeaderboardAuth.getToken();
+        if (token) {
+          const lbRes = await callRpc('get_leaderboard', {
+            p_lb_token: token,
+            p_limit: 1,
+            p_offset: 0,
+            p_sort: 'min_runs',
+            p_search: '',
+            p_player_id: null,
+          });
+          const topEntry = lbRes && lbRes.ok && Array.isArray(lbRes.entries) ? lbRes.entries[0] : null;
+          const lbScore = Number(topEntry?.bestXp ?? topEntry?.best_xp ?? topEntry?.xp ?? topEntry?.score ?? 0);
+          if (Number.isFinite(lbScore) && lbScore > 0) {
+            return this.updateCachedCompanyTopScore(lbScore);
+          }
+        }
+
+        // 2. Try public get_company_top_score RPC if deployed on Supabase
+        const res = await callRpc('get_company_top_score', {});
+        const serverTop = Number(res?.top_score ?? res?.company_top_score ?? res?.best_xp ?? res?.xp ?? 0);
+        if (res && res.ok && Number.isFinite(serverTop) && serverTop > 0) {
+          return this.updateCachedCompanyTopScore(serverTop);
+        }
+      } catch {
+        // Ignore and use cached
+      }
+      return cached;
+    },
+
     async getLeaderboard({ limit = 25, offset = 0, sort = 'min_runs', search = '', playerId = null } = {}) {
       const token = LeaderboardAuth.getToken();
       if (!token) {
