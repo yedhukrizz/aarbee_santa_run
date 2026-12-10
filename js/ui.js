@@ -359,13 +359,6 @@
           sendPresenceHeartbeat();
         }
       }, 20000);
-          const stillValid = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;
-          if (!stillValid) {
-            syncRememberedUI();
-            this.showStartError('Shift boundary reached — please re-enter your Employee ID.', true);
-          }
-        }
-      }, 20000);
 
       // Autoplay-compliant unlock: start Home Screen Christmas music on first valid user interaction
       const onFirstGesture = () => {
