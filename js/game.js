@@ -686,6 +686,9 @@
       }
 
       if (!ses || !ses.ok || !ses.sessionId) {
+        if (this.ui && this.ui.syncRememberedUI) {
+          this.ui.syncRememberedUI();
+        }
         if (this.ui && this.ui.showStartError) {
           this.ui.showStartError((ses && ses.error) || 'Cannot start game session right now.');
         }
@@ -698,6 +701,10 @@
         sessionId: ses.sessionId,
         playerId: remembered.playerId,
         attemptNumber: ses.attemptNumber || 0,
+        dailyAttemptNumber: ses.dailyAttemptNumber || 1,
+        dailyAttemptsUsed: ses.dailyAttemptsUsed || 1,
+        dailyLimit: ses.dailyLimit || 6,
+        remainingAttempts: ses.remainingAttempts ?? 5,
         completed: false,
         act1Reported: false,
         act1Sending: false,
@@ -822,12 +829,27 @@
     _reportSessionFailed() {
       if (!global.CampaignAPI || !this.campaignSession) return;
       if (this.campaignSession.completed || this.campaignSession.failedReported) return;
-      this.campaignSession.failedReported = true;
+      const ses = this.campaignSession;
+      ses.failedReported = true;
       global.CampaignAPI.failSession({
-        sessionId: this.campaignSession.sessionId,
-        playerId: this.campaignSession.playerId,
+        sessionId: ses.sessionId,
+        playerId: ses.playerId,
         actReached: this.act || 1,
         xp: this.score || 0
+      }).then((res) => {
+        if (res && res.ok) {
+          ses.dailyAttemptsUsed = res.daily_attempts_used;
+          ses.dailyLimit = res.daily_limit;
+          ses.remainingAttempts = res.remaining_attempts;
+          if (this.state === 'gameover' && this.ui && this.ui.updateEndAttemptsUI) {
+            this.ui.updateEndAttemptsUI({
+              dailyAttemptsUsed: res.daily_attempts_used,
+              dailyLimit: res.daily_limit,
+              remainingAttempts: res.remaining_attempts,
+              victory: false,
+            });
+          }
+        }
       });
     }
 
@@ -899,6 +921,8 @@
       this.audio.setMusicContext('home');
       if (this.audio.unlocked) this.audio.startMusic();
       this.ui.showScreen('title');
+      if (this.ui.syncRememberedUI) this.ui.syncRememberedUI();
+      if (this.ui.refreshGameStatus) this.ui.refreshGameStatus();
     }
 
     moveLane(dir) {

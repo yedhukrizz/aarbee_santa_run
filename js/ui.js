@@ -37,6 +37,7 @@
       const btnEmpRegister = document.getElementById('btn-emp-register');
       const btnEmpRegBack = document.getElementById('btn-emp-reg-back');
       const empActiveBadge = document.getElementById('emp-active-badge');
+      const empQuotaPill = document.getElementById('emp-quota-pill');
       const btnEmpSwitch = document.getElementById('btn-emp-switch');
       const btnStart = document.getElementById('btn-start');
 
@@ -66,6 +67,39 @@
         if (activeView) activeView.style.display = mode === 'active' ? 'inline-flex' : 'none';
       };
 
+      const updateStartQuotaUI = (remembered) => {
+        if (!remembered) {
+          if (empQuotaPill) {
+            empQuotaPill.textContent = '';
+            empQuotaPill.classList.remove('low', 'blocked');
+          }
+          if (btnStart) {
+            btnStart.disabled = false;
+            btnStart.classList.remove('locked');
+          }
+          return;
+        }
+        const limit = Math.max(1, Number(remembered.dailyLimit || 6));
+        const used = Math.max(0, Number(remembered.dailyAttemptsUsed || 0));
+        const rem = remembered.remainingAttempts !== undefined && remembered.remainingAttempts !== null
+          ? Math.max(0, Number(remembered.remainingAttempts))
+          : Math.max(0, limit - used);
+        if (empQuotaPill) {
+          empQuotaPill.textContent = rem > 0
+            ? `${rem}/${limit} left today`
+            : `0/${limit} left (Blocked today)`;
+          empQuotaPill.classList.toggle('low', rem > 0 && rem <= 2);
+          empQuotaPill.classList.toggle('blocked', rem <= 0);
+        }
+        if (btnStart) {
+          btnStart.disabled = rem <= 0;
+          btnStart.classList.toggle('locked', rem <= 0);
+        }
+        if (rem <= 0) {
+          this.showStartError(`Daily limit reached (${used}/${limit} attempts used today). Blocked until 6:30 AM IST tomorrow or admin reset.`);
+        }
+      };
+
       const syncRememberedUI = () => {
         const remembered = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;
         if (remembered) {
@@ -74,11 +108,13 @@
           if (empActiveBadge) {
             empActiveBadge.textContent = `ID ${remembered.playerId} • ${remembered.nickname}`;
           }
+          updateStartQuotaUI(remembered);
           setAuthView('active');
           return remembered;
         }
         game.playerId = '';
         game.playerName = '';
+        updateStartQuotaUI(null);
         setAuthView('login');
         return null;
       };
@@ -97,6 +133,29 @@
             this.showStartError('The game is currently paused by the event administrator.');
           } else {
             this.showStartError(`Game hours are ${st.open_window || '6:30 AM – 1:30 AM IST'}. Come back during open hours.`);
+          }
+          return;
+        }
+        const remembered = global.CampaignAPI.getRememberedPlayer();
+        if (remembered) {
+          const lp = await global.CampaignAPI.lookupPlayer(remembered.playerId);
+          if (lp && lp.ok && lp.exists) {
+            if (lp.disabled) {
+              global.CampaignAPI.clearRememberedPlayer();
+              syncRememberedUI();
+              this.showStartError('This Employee ID has been disabled by the administrator.');
+              return;
+            }
+            global.CampaignAPI.saveRememberedPlayer({
+              playerId: remembered.playerId,
+              nickname: lp.nickname || remembered.nickname,
+              attempts: lp.attempts || 0,
+              dailyAttemptsUsed: lp.daily_attempts_used || 0,
+              dailyLimit: lp.daily_limit || 6,
+              remainingAttempts: lp.remaining_attempts,
+            });
+            this.showStartError('');
+            syncRememberedUI();
           }
         }
       };
@@ -122,17 +181,38 @@
           this.showStartError('This Employee ID has been disabled by the administrator.');
           return false;
         }
+        const limit = Number(res.daily_limit || 6);
+        const dailyUsed = Number(res.daily_attempts_used || 0);
+        const rem = res.remaining_attempts !== undefined && res.remaining_attempts !== null
+          ? Number(res.remaining_attempts)
+          : Math.max(0, limit - dailyUsed);
         if (res.exists) {
           const att = Number(res.attempts || 0);
-          const attLabel = att === 1 ? '1 attempt' : `${att} attempts`;
-          pendingLookup = { playerId: raw, nickname: res.nickname, attempts: att };
+          pendingLookup = {
+            playerId: raw,
+            nickname: res.nickname,
+            attempts: att,
+            dailyAttemptsUsed: dailyUsed,
+            dailyLimit: limit,
+            remainingAttempts: rem,
+          };
           if (empConfirmText) {
-            empConfirmText.textContent = `ID ${raw} used by ${res.nickname} with ${attLabel}. Is this you?`;
+            const quotaMsg = rem > 0
+              ? `${rem} of ${limit} attempts left today`
+              : `0/${limit} left today — daily limit reached`;
+            empConfirmText.textContent = `ID ${raw} used by ${res.nickname} (${quotaMsg}). Is this you?`;
           }
           setAuthView('confirm');
           return false;
         }
-        pendingLookup = { playerId: raw, nickname: '', attempts: 0 };
+        pendingLookup = {
+          playerId: raw,
+          nickname: '',
+          attempts: 0,
+          dailyAttemptsUsed: 0,
+          dailyLimit: limit,
+          remainingAttempts: limit,
+        };
         if (empRegisterLabel) {
           empRegisterLabel.textContent = `New ID ${raw} — enter your Name once to register:`;
         }
@@ -176,7 +256,7 @@
         setTimeout(() => empIdInput?.focus(), 40);
       });
 
-      const submitNewRegistration = () => {
+      const submitNewRegistration = async () => {
         if (!pendingLookup || !global.CampaignAPI) return;
         const nameVal = (empNameInput?.value || '').trim();
         if (!nameVal) {
@@ -184,10 +264,30 @@
           empNameInput?.focus();
           return;
         }
-        global.CampaignAPI.saveRememberedPlayer({
+        if (btnEmpRegister) {
+          btnEmpRegister.disabled = true;
+          btnEmpRegister.textContent = 'Saving...';
+        }
+        this.showStartError('');
+        const res = await global.CampaignAPI.registerPlayer({
           playerId: pendingLookup.playerId,
           nickname: nameVal,
-          attempts: 0,
+        });
+        if (btnEmpRegister) {
+          btnEmpRegister.disabled = false;
+          btnEmpRegister.textContent = 'Save';
+        }
+        if (!res || !res.ok) {
+          this.showStartError((res && res.error) || 'Could not register Employee ID right now. Check connection.');
+          return;
+        }
+        global.CampaignAPI.saveRememberedPlayer({
+          playerId: res.player_id || pendingLookup.playerId,
+          nickname: res.nickname || nameVal,
+          attempts: res.attempts || 0,
+          dailyAttemptsUsed: res.daily_attempts_used || 0,
+          dailyLimit: res.daily_limit || 6,
+          remainingAttempts: res.remaining_attempts,
         });
         pendingLookup = null;
         this.showStartError('');
@@ -224,15 +324,41 @@
         setTimeout(() => empIdInput?.focus(), 40);
       });
 
+      const sendPresenceHeartbeat = () => {
+        if (!global.CampaignAPI || !game.playerId) return;
+        const ses = game.campaignSession;
+        const activeSid = ses && !ses.completed && !ses.failedReported && game.state !== 'title' && game.state !== 'gameover' && game.state !== 'victory'
+          ? ses.sessionId
+          : null;
+        global.CampaignAPI.heartbeat({
+          playerId: game.playerId,
+          sessionId: activeSid,
+          act: activeSid ? (game.act || 1) : null,
+        });
+      };
+
       this.syncRememberedUI = syncRememberedUI;
       this.refreshGameStatus = refreshGameStatus;
+      this.sendPresenceHeartbeat = sendPresenceHeartbeat;
       syncRememberedUI();
       refreshGameStatus();
+      sendPresenceHeartbeat();
       global.CampaignAPI?.flushPendingSubmissions();
 
-      // Re-check shared-PC expiry (3:30 PM & 1:30 AM) while on title screen
+      // Re-check shared-PC expiry (3:30 PM & 1:30 AM) + send live online/playing heartbeat every 20s
       setInterval(() => {
         if (game.state === 'title' && game.playerId) {
+          const stillValid = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;
+          if (!stillValid) {
+            syncRememberedUI();
+            this.showStartError('Shift boundary reached — please re-enter your Employee ID.', true);
+            return;
+          }
+        }
+        if (game.playerId) {
+          sendPresenceHeartbeat();
+        }
+      }, 20000);
           const stillValid = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;
           if (!stillValid) {
             syncRememberedUI();
@@ -843,7 +969,47 @@
 
       const retryBtn = document.getElementById('btn-retry');
       if (retryBtn) {
+        retryBtn.disabled = false;
         retryBtn.textContent = victory ? 'PLAY AGAIN' : 'RESTART RUN';
+      }
+      const ses = game.campaignSession;
+      const remObj = global.CampaignAPI ? global.CampaignAPI.getRememberedPlayer() : null;
+      this.updateEndAttemptsUI({
+        dailyAttemptsUsed: ses ? ses.dailyAttemptsUsed : (remObj ? remObj.dailyAttemptsUsed : 0),
+        dailyLimit: ses ? ses.dailyLimit : (remObj ? remObj.dailyLimit : 6),
+        remainingAttempts: ses ? ses.remainingAttempts : (remObj ? remObj.remainingAttempts : 6),
+        victory,
+      });
+    },
+
+    updateEndAttemptsUI({ dailyAttemptsUsed, dailyLimit, remainingAttempts, victory = false } = {}) {
+      const pill = document.getElementById('end-attempts-pill');
+      const retryBtn = document.getElementById('btn-retry');
+      const limit = Math.max(1, Number(dailyLimit || 6));
+      const used = Math.max(0, Number(dailyAttemptsUsed || 0));
+      const rem = remainingAttempts !== undefined && remainingAttempts !== null
+        ? Math.max(0, Number(remainingAttempts))
+        : Math.max(0, limit - used);
+
+      if (pill) {
+        pill.style.display = 'inline-block';
+        pill.classList.toggle('low', rem > 0 && rem <= 2);
+        pill.classList.toggle('blocked', rem <= 0);
+        if (rem <= 0) {
+          pill.textContent = `Daily Limit Reached (${used}/${limit}) • Blocked until 6:30 AM IST`;
+        } else {
+          pill.textContent = `Attempt ${used}/${limit} today • ${rem} left`;
+        }
+      }
+
+      if (retryBtn) {
+        if (rem <= 0) {
+          retryBtn.disabled = true;
+          retryBtn.textContent = `LIMIT REACHED (${used}/${limit})`;
+        } else {
+          retryBtn.disabled = false;
+          retryBtn.textContent = victory ? 'PLAY AGAIN' : 'RESTART RUN';
+        }
       }
     },
 
@@ -863,6 +1029,14 @@
       if (!rankPill) return;
 
       if (res && res.ok) {
+        if (res.dailyAttemptsUsed !== undefined) {
+          this.updateEndAttemptsUI({
+            dailyAttemptsUsed: res.dailyAttemptsUsed,
+            dailyLimit: res.dailyLimit,
+            remainingAttempts: res.remainingAttempts,
+            victory: true,
+          });
+        }
         rankPill.style.display = 'inline-block';
         rankPill.classList.remove('error');
         rankPill.classList.add('saved');

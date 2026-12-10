@@ -82,14 +82,29 @@
     }
   }
 
-  function saveRememberedPlayer({ playerId, nickname, attempts = 0 }) {
+  function saveRememberedPlayer({
+    playerId,
+    nickname,
+    attempts = 0,
+    dailyAttemptsUsed = 0,
+    dailyLimit = 6,
+    remainingAttempts = 6,
+  }) {
     const cleanId = String(playerId || '').trim();
     if (!isValidEmployeeId(cleanId)) return null;
     const now = Date.now();
+    const limitNum = Math.max(1, Number(dailyLimit || 6));
+    const usedNum = Math.max(0, Number(dailyAttemptsUsed || 0));
+    const remNum = remainingAttempts !== undefined && remainingAttempts !== null
+      ? Math.max(0, Number(remainingAttempts))
+      : Math.max(0, limitNum - usedNum);
     const record = {
       playerId: cleanId,
       nickname: String(nickname || '').trim().slice(0, 28),
       attempts: Number(attempts || 0),
+      dailyAttemptsUsed: usedNum,
+      dailyLimit: limitNum,
+      remainingAttempts: remNum,
       loginAt: now,
       expiresAt: computeNextShiftClearTs(now),
     };
@@ -101,6 +116,29 @@
       // ignore storage errors
     }
     return record;
+  }
+
+  function updateRememberedQuota({ dailyAttemptsUsed, dailyLimit, remainingAttempts, attempts } = {}) {
+    const cur = getRememberedPlayer();
+    if (!cur) return null;
+    const limitNum = dailyLimit !== undefined && dailyLimit !== null ? Math.max(1, Number(dailyLimit)) : (cur.dailyLimit || 6);
+    const usedNum = dailyAttemptsUsed !== undefined && dailyAttemptsUsed !== null ? Math.max(0, Number(dailyAttemptsUsed)) : (cur.dailyAttemptsUsed || 0);
+    const remNum = remainingAttempts !== undefined && remainingAttempts !== null
+      ? Math.max(0, Number(remainingAttempts))
+      : Math.max(0, limitNum - usedNum);
+    const updated = {
+      ...cur,
+      attempts: attempts !== undefined && attempts !== null ? Number(attempts) : (cur.attempts || 0),
+      dailyAttemptsUsed: usedNum,
+      dailyLimit: limitNum,
+      remainingAttempts: remNum,
+    };
+    try {
+      localStorage.setItem(EMPLOYEE_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+    return updated;
   }
 
   function clearRememberedPlayer() {
@@ -235,6 +273,12 @@
 
     if (res && res.ok) {
       removePendingRun(payload.sessionId);
+      updateRememberedQuota({
+        dailyAttemptsUsed: res.daily_attempts_used,
+        dailyLimit: res.daily_limit,
+        remainingAttempts: res.remaining_attempts,
+        attempts: res.total_attempts,
+      });
       return {
         ok: true,
         saved: true,
@@ -242,6 +286,10 @@
         totalPlayers: res.total_players || null,
         attemptsToComplete: res.attempts_to_complete || 1,
         totalAttempts: res.total_attempts || 1,
+        dailyAttemptsUsed: res.daily_attempts_used,
+        dailyLimit: res.daily_limit,
+        remainingAttempts: res.remaining_attempts,
+        dailyLimitReached: Boolean(res.daily_limit_reached),
         isNewBest: Boolean(res.is_new_best),
       };
     }
@@ -289,6 +337,7 @@
     getDeviceTag,
     getRememberedPlayer,
     saveRememberedPlayer,
+    updateRememberedQuota,
     clearRememberedPlayer,
     computeNextShiftClearTs,
     formatMs,
@@ -309,6 +358,33 @@
       });
     },
 
+    async registerPlayer({ playerId, nickname }) {
+      const cleanId = String(playerId || '').trim();
+      const cleanNick = String(nickname || '').trim();
+      if (!isValidEmployeeId(cleanId)) {
+        return { ok: false, code: 'INVALID_ID', error: 'Employee ID must be exactly 4 digits (e.g. 1042).' };
+      }
+      if (!cleanNick) {
+        return { ok: false, code: 'NAME_REQUIRED', error: 'Please enter your Name to register this Employee ID.' };
+      }
+      return callRpc('register_player', {
+        p_player_id: cleanId,
+        p_nickname: cleanNick,
+        p_device_tag: getDeviceTag(),
+      });
+    },
+
+    async heartbeat({ playerId, sessionId = null, act = null } = {}) {
+      const cleanId = String(playerId || '').trim();
+      if (!isValidEmployeeId(cleanId)) return { ok: false };
+      return callRpc('heartbeat_presence', {
+        p_player_id: cleanId,
+        p_session_id: sessionId || null,
+        p_act: act ? Number(act) : null,
+        p_device_tag: getDeviceTag(),
+      });
+    },
+
     async startSession({ playerId, nickname, difficulty = 'normal' }) {
       const cleanId = String(playerId || '').trim();
       if (!isValidEmployeeId(cleanId)) {
@@ -321,17 +397,38 @@
         p_device_tag: getDeviceTag(),
       });
       if (!res || !res.ok || !res.session_id) {
+        if (res && res.code === 'DAILY_LIMIT_REACHED') {
+          updateRememberedQuota({
+            dailyAttemptsUsed: res.daily_attempts_used,
+            dailyLimit: res.daily_limit,
+            remainingAttempts: 0,
+          });
+        }
         return {
           ok: false,
           offline: Boolean(res && res.offline),
           code: res?.code || null,
+          dailyAttemptsUsed: res?.daily_attempts_used,
+          dailyLimit: res?.daily_limit,
+          remainingAttempts: res?.remaining_attempts,
           error: res?.error || 'Could not start game session with server.',
         };
       }
+      updateRememberedQuota({
+        dailyAttemptsUsed: res.daily_attempts_used,
+        dailyLimit: res.daily_limit,
+        remainingAttempts: res.remaining_attempts,
+        attempts: res.attempt_number,
+      });
       return {
         ok: true,
         sessionId: res.session_id,
         attemptNumber: res.attempt_number || 0,
+        dailyAttemptNumber: res.daily_attempt_number || 1,
+        dailyAttemptsUsed: res.daily_attempts_used || 1,
+        dailyLimit: res.daily_limit || 6,
+        remainingAttempts: res.remaining_attempts ?? 5,
+        nextResetAt: res.next_reset_at || null,
         startedAt: res.started_at || null,
       };
     },
@@ -350,12 +447,20 @@
       if (!sessionId || !isValidEmployeeId(playerId)) {
         return { ok: false };
       }
-      return callRpc('fail_run_session', {
+      const res = await callRpc('fail_run_session', {
         p_session_id: sessionId,
         p_player_id: String(playerId).trim(),
         p_act_reached: actReached,
         p_xp: Math.round(xp || 0),
       });
+      if (res && res.ok) {
+        updateRememberedQuota({
+          dailyAttemptsUsed: res.daily_attempts_used,
+          dailyLimit: res.daily_limit,
+          remainingAttempts: res.remaining_attempts,
+        });
+      }
+      return res;
     },
 
     async submitCompletedRun({
@@ -553,12 +658,31 @@
       return this._authedCall('admin_get_dashboard');
     },
 
+    getPlayerDetails(playerId) {
+      return this._authedCall('admin_get_player_details', { p_player_id: String(playerId || '').trim() });
+    },
+
     setGameEnabled(enabled) {
       return this._authedCall('admin_set_game_enabled', { p_enabled: Boolean(enabled) });
     },
 
+    updateSettings(dailyLimit) {
+      return this._authedCall('admin_update_settings', { p_daily_limit: Number(dailyLimit || 6) });
+    },
+
+    resetDailyAttempts(playerId) {
+      return this._authedCall('admin_reset_daily_attempts', { p_player_id: String(playerId || '').trim() });
+    },
+
     resetAttempts(playerId) {
       return this._authedCall('admin_reset_attempts', { p_player_id: String(playerId || '').trim() });
+    },
+
+    updatePlayerName(playerId, nickname) {
+      return this._authedCall('admin_update_player_name', {
+        p_player_id: String(playerId || '').trim(),
+        p_nickname: String(nickname || '').trim(),
+      });
     },
 
     togglePlayerDisabled(playerId, disabled) {
@@ -570,6 +694,17 @@
 
     deletePlayer(playerId) {
       return this._authedCall('admin_delete_player', { p_player_id: String(playerId || '').trim() });
+    },
+
+    unlockAuth() {
+      return this._authedCall('admin_unlock_auth');
+    },
+
+    clearLeaderboard(password1, password2) {
+      return this._authedCall('admin_clear_leaderboard', {
+        p_password_1: String(password1 || ''),
+        p_password_2: String(password2 || ''),
+      });
     },
   };
 
